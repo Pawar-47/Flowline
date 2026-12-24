@@ -33,6 +33,21 @@ gradle testDebugUnitTest assembleDebug
   0.546.0 icons used by the UI as vector drawables, the original launcher icon, and the
   reference photo under `app/src/main/assets/reference/`.
 
+## Flagship gameplay loop
+- **Move budget**: every rotation/invert spends a move from a per-chamber cap.
+  Running out before sealing fails the chamber ("Out of Moves"). Undo restores
+  the board but the spent move stays committed, so undo cannot farm attempts.
+- **System pressure**: 100% at start; bleeds continuously while the valve is
+  open and the circuit leaks, mixes fluids, sprays acid or is unsealed. 0%
+  fails the chamber. New leaks/spills/corrosion also take an instant spike.
+- **Hold valve**: the dock's HOLD button freezes pressure bleed while planning;
+  resume FLOW to test and seal (winning requires open flow).
+- **Live star thresholds** on the HUD moves card, score rewards moves saved and
+  pressure remaining, and failure overlays explain the exact reason with a
+  one-tap retry.
+- **Coaching**: chambers 1–6 show contextual one-line tips in the alert ribbon;
+  the guide and rail explain the budget, pressure and valve loop.
+
 ## Game UI & progression
 - **Mission console HUD**: level badge header with chamber tile + tier meta;
   four goal cards (stars/chain, moves vs par, sealed drains, conduit coverage

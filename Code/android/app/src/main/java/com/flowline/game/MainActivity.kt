@@ -65,6 +65,7 @@ class MainActivity : AppCompatActivity() {
     private var lastTimerMs = 0L
     private var lastPressureMs = 0L
     private var lastHudMs = 0L
+    private var lowPressureWarned = false
     private var winRunnable: Runnable? = null
     private val handler = Handler(Looper.getMainLooper())
 
@@ -215,6 +216,7 @@ class MainActivity : AppCompatActivity() {
         elapsedSec = 0
         pressure = 100f
         gameOverReason = FailReason.PRESSURE_LOST
+        lowPressureWarned = false
         combo = 0
         runScore = 0
         hintCell = null
@@ -267,6 +269,7 @@ class MainActivity : AppCompatActivity() {
         elapsedSec = 0
         pressure = 100f
         gameOverReason = FailReason.PRESSURE_LOST
+        lowPressureWarned = false
         combo = 0
         runScore = 0
         hintCell = null
@@ -534,6 +537,10 @@ class MainActivity : AppCompatActivity() {
             val rate = PipeLogic.pressureDrainPerSecond(sim)
             if (rate > 0f) {
                 pressure = max(0f, pressure - rate * (dtMs / 1000f))
+                if (!lowPressureWarned && pressure <= 20f) {
+                    lowPressureWarned = true
+                    audio.playLeakPulse()
+                }
                 if (now - lastHudMs >= 350L) {
                     lastHudMs = now
                     dirty = true
