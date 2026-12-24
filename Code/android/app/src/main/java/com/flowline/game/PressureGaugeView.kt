@@ -33,8 +33,8 @@ class PressureGaugeView(context: Context) : View(context) {
         p.style = Paint.Style.FILL
     }
 
-    fun set(percent: Int, hasLeaks: Boolean, isWon: Boolean) {
-        val clamped = percent.coerceIn(0, 100).toFloat()
+    fun set(newPercent: Int, hasLeaks: Boolean, isWon: Boolean) {
+        val clamped = newPercent.coerceIn(0, 100).toFloat()
         this.hasLeaks = hasLeaks
         this.isWon = isWon
         if (clamped == targetPercent && animator == null) {
@@ -47,8 +47,8 @@ class PressureGaugeView(context: Context) : View(context) {
         animator = ValueAnimator.ofFloat(percent, clamped).apply {
             duration = 280
             interpolator = DecelerateInterpolator()
-            addUpdateListener {
-                percent = it.animatedValue as Float
+            addUpdateListener { anim ->
+                this@PressureGaugeView.percent = anim.animatedValue as Float
                 invalidate()
             }
             start()

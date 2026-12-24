@@ -237,7 +237,7 @@ class BoardRenderer(private val textures: ProceduralTextures) {
             colors, stops, Shader.TileMode.CLAMP
         )
         sp.pathEffect = null
-        sp.lineCap = Paint.Cap.BUTT
+        sp.strokeCap = Paint.Cap.BUTT
         sp.strokeWidth = radius * 2f
         canvas.drawLine(x1, y1, x2, y2, sp)
         sp.shader = null
@@ -268,7 +268,7 @@ class BoardRenderer(private val textures: ProceduralTextures) {
     ) {
         sp.shader = null
         sp.pathEffect = null
-        sp.lineCap = Paint.Cap.ROUND
+        sp.strokeCap = Paint.Cap.ROUND
         sp.color = Color.argb(214, 5, 14, 26)
         sp.strokeWidth = radius * 2f
         canvas.drawLine(x1, y1, x2, y2, sp)
@@ -350,7 +350,7 @@ class BoardRenderer(private val textures: ProceduralTextures) {
         sp.pathEffect = null
         sp.color = Color.argb(133, 217, 249, 157)
         sp.strokeWidth = 1.4f
-        sp.lineCap = Paint.Cap.ROUND
+        sp.strokeCap = Paint.Cap.ROUND
         drawRoundedRect(canvas, wx, wy, ww, wh, rad, sp)
 
         val rim = max(4.5f, cellSize * 0.1f)
@@ -480,7 +480,7 @@ class BoardRenderer(private val textures: ProceduralTextures) {
 
         sp.color = rimOuter
         sp.strokeWidth = max(2.6f, radius * 0.28f)
-        sp.lineCap = Paint.Cap.ROUND
+        sp.strokeCap = Paint.Cap.ROUND
         for (i in 0 until 6) {
             val a = i * Math.PI / 3.0
             canvas.drawLine(0f, 0f, (cos(a) * radius * 0.85).toFloat(), (sin(a) * radius * 0.85).toFloat(), sp)
@@ -700,7 +700,7 @@ class BoardRenderer(private val textures: ProceduralTextures) {
             val (x1, y1) = dirPoint(pair.first, half)
             val (x2, y2) = dirPoint(pair.second, half)
             canvas.save()
-            sp.lineCap = Paint.Cap.ROUND
+            sp.strokeCap = Paint.Cap.ROUND
             sp.pathEffect = null
             val path = Path()
             path.moveTo(x1 * 0.78f, y1 * 0.78f)
@@ -863,7 +863,7 @@ class BoardRenderer(private val textures: ProceduralTextures) {
             sp.pathEffect = null
             sp.color = Color.argb(87, 125, 211, 252)
             sp.strokeWidth = 4f
-            sp.lineCap = Paint.Cap.ROUND
+            sp.strokeCap = Paint.Cap.ROUND
             canvas.drawLine(-cellSize * 0.42f, 0f, cellSize * 0.42f, 0f, sp)
             canvas.restore()
         }
@@ -877,8 +877,8 @@ class BoardRenderer(private val textures: ProceduralTextures) {
         sp.shader = null
         sp.color = Color.argb(117, 2, 8, 20)
         sp.strokeWidth = pipeR * 2.04f
-        sp.lineCap = Paint.Cap.ROUND
-        sp.lineJoin = Paint.Join.ROUND
+        sp.strokeCap = Paint.Cap.ROUND
+        sp.strokeJoin = Paint.Join.ROUND
         sp.pathEffect = null
         for (d in ALL_DIRS) {
             if ((solvedMask and d) == 0) continue
@@ -1050,7 +1050,7 @@ class BoardRenderer(private val textures: ProceduralTextures) {
                 sp.shader = null
                 sp.color = 0xFFEF4444.toInt()
                 sp.strokeWidth = 2.8f
-                sp.lineCap = Paint.Cap.ROUND
+                sp.strokeCap = Paint.Cap.ROUND
                 canvas.drawLine(boxW * 0.28f, -boxH * 0.26f, boxW * 0.28f, boxH * 0.26f, sp)
             }
             canvas.restore()
@@ -1062,7 +1062,7 @@ class BoardRenderer(private val textures: ProceduralTextures) {
             sp.shader = null
             sp.color = 0xFFFB923C.toInt()
             sp.strokeWidth = 2f
-            sp.lineCap = Paint.Cap.ROUND
+            sp.strokeCap = Paint.Cap.ROUND
             sp.pathEffect = null
             for (i in 0 until 10) {
                 val a = i * Math.PI * 2.0 / 10.0
@@ -1368,7 +1368,7 @@ class BoardRenderer(private val textures: ProceduralTextures) {
             canvas.save()
             sp.shader = null
             sp.pathEffect = null
-            sp.lineCap = Paint.Cap.ROUND
+            sp.strokeCap = Paint.Cap.ROUND
             sp.strokeWidth = 3f
             sp.color = if (hint.needsInvert) Color.argb((((0.7f + pulse * 0.3f) * 255)).toInt(), 125, 211, 252)
             else Color.argb((((0.7f + pulse * 0.3f) * 255)).toInt(), 251, 191, 36)

@@ -201,7 +201,7 @@ class BoardView(context: Context) : View(context) {
                         particles.add(
                             Particle(
                                 cx, cy,
-                                (Math.cos(ang) * spd).toFloat(), (Math.sin(ang) * spd - 38f),
+                                (Math.cos(ang) * spd).toFloat(), (Math.sin(ang) * spd - 38f).toFloat(),
                                 0.65f + random.nextFloat() * 0.35f, 1f,
                                 2.5f + random.nextFloat() * 2.5f,
                                 if (ds.fluid == FluidType.AMBER) 0xFFFDE68A.toInt() else 0xFFA7F3D0.toInt(),
