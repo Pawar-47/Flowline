@@ -327,14 +327,28 @@ fun buildTitleScreen(a: MainActivity): View {
     val shortcuts = Ui.hRow(a)
     shortcuts.gravity = Gravity.CENTER
 
-    fun shortcut(iconRes: Int, label: String, tint: Int, onClick: () -> Unit) {
+    fun shortcut(iconRes: Int, label: String, tint: Int, locked: Boolean = false, onClick: () -> Unit) {
         val col = LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(d(a, 8f), d(a, 6f), d(a, 8f), d(a, 4f))
         }
-        col.addView(Ui.circleButton(a, iconRes, 50f, Pal.glass2, tint, stroke = Color.argb(80, 148, 163, 184)) { onClick() })
-        col.addView(Ui.text(a, label, 9f, Pal.slate300, Fonts.sans(a), bold = true).apply {
+        col.addView(
+            Ui.circleButton(
+                a, iconRes, 50f,
+                if (locked) Pal.glass else Pal.glass2,
+                if (locked) Pal.slate600 else tint,
+                stroke = Color.argb(80, 148, 163, 184)
+            ) {
+                if (locked) {
+                    a.audio.playLocked()
+                    Ui.shake(col)
+                } else {
+                    onClick()
+                }
+            }
+        )
+        col.addView(Ui.text(a, label, 9f, if (locked) Pal.slate500 else Pal.slate300, Fonts.sans(a), bold = true).apply {
             letterSpacing = 0.08f
             gravity = Gravity.CENTER
             setPadding(0, d(a, 4f), 0, 0)
@@ -343,8 +357,8 @@ fun buildTitleScreen(a: MainActivity): View {
     }
 
     shortcut(R.drawable.ic_calendar, a.getString(R.string.menu_daily), Pal.sky300) { a.startDaily() }
-    shortcut(R.drawable.ic_award, a.getString(R.string.menu_tribute), Pal.amber300) { a.startCampaign(6) }
-    shortcut(R.drawable.ic_flame, a.getString(R.string.menu_acid), Pal.lime300) { a.startCampaign(10) }
+    shortcut(R.drawable.ic_award, a.getString(R.string.menu_tribute), Pal.amber300, locked = 6 > a.save.highestUnlocked) { a.startCampaign(6) }
+    shortcut(R.drawable.ic_flame, a.getString(R.string.menu_acid), Pal.lime300, locked = 10 > a.save.highestUnlocked) { a.startCampaign(10) }
     menu.addView(shortcuts, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = d(a, 6f) })
 
     if (landscape) {

@@ -83,6 +83,7 @@ class MainActivity : AppCompatActivity() {
             muted = save.muted
             hapticsEnabled = save.haptics
         }
+        Ui.uiHaptics = save.haptics
         flowEnabled = save.liveFlow
 
         root = FrameLayout(this).apply { setBackgroundColor(Pal.bgDeep) }
@@ -299,6 +300,7 @@ class MainActivity : AppCompatActivity() {
     fun toggleHaptics() {
         save.haptics = !save.haptics
         audio.hapticsEnabled = save.haptics
+        Ui.uiHaptics = save.haptics
         Storage.persist(this, save)
         playScreen?.refresh()
     }

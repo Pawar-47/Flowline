@@ -73,6 +73,9 @@ object Ui {
     val LIME_GRADIENT = intArrayOf(0xFFBEF264.toInt(), 0xFFA3E635.toInt(), 0xFF65A30D.toInt())
     val CYAN_GRADIENT = intArrayOf(0xFF7DD3FC.toInt(), 0xFF0EA5E9.toInt(), 0xFF0369A1.toInt())
 
+    /** Mirrors the in-game haptics setting for UI button ticks. */
+    var uiHaptics: Boolean = true
+
     fun dp(ctx: Context, v: Float): Int =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, ctx.resources.displayMetrics).toInt()
 
@@ -168,7 +171,7 @@ object Ui {
         v.isClickable = true
         v.isFocusable = true
         v.setOnClickListener { view ->
-            view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            if (uiHaptics) view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
             if (motionEnabled(view.context)) {
                 view.animate().cancel()
                 view.animate().scaleX(0.93f).scaleY(0.93f).setDuration(70)
