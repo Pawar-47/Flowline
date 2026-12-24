@@ -657,7 +657,8 @@ class PlayScreen(val game: MainActivity) : LinearLayout(game) {
 
         if (wide) {
             addView(board, LinearLayout.LayoutParams(0, MATCH, 1f))
-            addView(makeRail(embedded = false), LinearLayout.LayoutParams(d(game, 372f), MATCH))
+            val railW = if (Ui.widthDp(game) < 900) 320f else 372f
+            addView(makeRail(embedded = false), LinearLayout.LayoutParams(d(game, railW), MATCH))
         } else {
             addView(
                 buildHudStrip(),
