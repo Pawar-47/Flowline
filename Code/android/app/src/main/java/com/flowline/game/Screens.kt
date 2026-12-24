@@ -43,6 +43,12 @@ private fun tierColor(difficulty: String): Int = when (difficulty) {
     else -> Pal.amber300
 }
 
+/** Wide rail layout: tablets and landscape phones. */
+private fun isWideLayout(a: MainActivity): Boolean {
+    val cfg = a.resources.configuration
+    return cfg.screenWidthDp >= 1024 || (cfg.screenWidthDp >= 640 && cfg.screenHeightDp < 520)
+}
+
 // ---------------------------------------------------------------------------- chrome
 
 /** Vertical/horizontal scrim behind menu copy. */
@@ -150,7 +156,7 @@ fun buildHeader(a: MainActivity): View {
         setPadding(d(a, 10f), d(a, 6f), d(a, 10f), d(a, 6f))
         minimumHeight = d(a, 58f)
     }
-    val wide = Ui.widthDp(a) >= 1024
+    val wide = isWideLayout(a)
 
     when (a.screen) {
         GameScreen.TITLE_MENU -> {
@@ -159,16 +165,16 @@ fun buildHeader(a: MainActivity): View {
                 Ui.circleButton(
                     a,
                     if (a.save.muted) R.drawable.ic_volume_x else R.drawable.ic_volume_2,
-                    44f, Pal.glass,
+                    48f, Pal.glass,
                     if (a.save.muted) Pal.slate500 else Pal.slate200,
                     stroke = Color.argb(80, 148, 163, 184)
-                ) { a.toggleMute() }
+                ) { a.toggleMute() }.apply { contentDescription = a.getString(R.string.sound) }
             )
         }
 
         GameScreen.LEVEL_SELECT -> {
             row.addView(
-                Ui.circleButton(a, R.drawable.ic_chevron_left, 44f, Pal.glass, Pal.slate100, stroke = Color.argb(80, 148, 163, 184)) {
+                Ui.circleButton(a, R.drawable.ic_chevron_left, 48f, Pal.glass, Pal.slate100, stroke = Color.argb(80, 148, 163, 184)) {
                     a.goTitle()
                 }.apply { contentDescription = a.getString(R.string.back_desc) }
             )
@@ -180,7 +186,7 @@ fun buildHeader(a: MainActivity): View {
                 LinearLayout.LayoutParams(0, WRAP, 1f)
             )
             row.addView(
-                Ui.circleButton(a, R.drawable.ic_award, 44f, Pal.glass, Pal.amber300, stroke = Color.argb(110, 245, 158, 11)) {
+                Ui.circleButton(a, R.drawable.ic_award, 48f, Pal.glass, Pal.amber300, stroke = Color.argb(110, 245, 158, 11)) {
                     a.showAwards = true
                     a.renderOverlays()
                 }.apply { contentDescription = a.getString(R.string.medals_desc) }
@@ -189,7 +195,7 @@ fun buildHeader(a: MainActivity): View {
 
         else -> {
             row.addView(
-                Ui.circleButton(a, R.drawable.ic_book_open, 44f, Pal.glass, Pal.slate100, stroke = Color.argb(80, 148, 163, 184)) {
+                Ui.circleButton(a, R.drawable.ic_book_open, 48f, Pal.glass, Pal.slate100, stroke = Color.argb(80, 148, 163, 184)) {
                     a.goLevelSelect()
                 }.apply { contentDescription = a.getString(R.string.levels_desc) }
             )
@@ -214,7 +220,7 @@ fun buildHeader(a: MainActivity): View {
                 row.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
             }
             row.addView(
-                Ui.circleButton(a, R.drawable.ic_refresh_cw, 44f, Color.argb(52, 245, 158, 11), Pal.amber300, stroke = Pal.amber500) {
+                Ui.circleButton(a, R.drawable.ic_refresh_cw, 48f, Color.argb(52, 245, 158, 11), Pal.amber300, stroke = Pal.amber500) {
                     a.resetLevel()
                 }.apply { contentDescription = a.getString(R.string.reset_desc) }
             )
@@ -364,6 +370,7 @@ fun buildLevelSelect(a: MainActivity): View {
     }
 
     val totalStars = a.totalCampaignStars()
+    val campaignStars = (1..Levels.CAMPAIGN_LEVELS.size).sumOf { a.save.completed[it]?.stars ?: 0 }
     val maxStars = Levels.CAMPAIGN_LEVELS.size * 3
 
     val progress = card(a, Pal.glass, 20f)
@@ -374,10 +381,10 @@ fun buildLevelSelect(a: MainActivity): View {
         },
         LinearLayout.LayoutParams(0, WRAP, 1f)
     )
-    progTop.addView(Ui.text(a, "★ $totalStars / $maxStars", 12f, Pal.amber300, Fonts.mono(a), bold = true))
+    progTop.addView(Ui.text(a, "★ $campaignStars / $maxStars", 12f, Pal.amber300, Fonts.mono(a), bold = true))
     progress.addView(progTop)
     val progressBar = BarView(a)
-    progressBar.progress = (totalStars.toFloat() / maxStars * 100f).coerceIn(0f, 100f)
+    progressBar.progress = (campaignStars.toFloat() / maxStars * 100f).coerceIn(0f, 100f)
     progressBar.fillColor = Pal.amber400
     progress.addView(progressBar, LinearLayout.LayoutParams(MATCH, d(a, 8f)).apply { topMargin = d(a, 9f) })
 
@@ -532,7 +539,7 @@ private fun buildLevelTile(a: MainActivity, id: Int): View {
     col.addView(top)
 
     col.addView(
-        Ui.text(a, lvl.difficulty.uppercase(), 8f, if (unlocked) tier else Pal.slate600, Fonts.mono(a), bold = true).apply {
+        Ui.text(a, lvl.difficulty.uppercase(), 8.5f, if (unlocked) tier else Pal.slate600, Fonts.mono(a), bold = true).apply {
             letterSpacing = 0.14f
             setPadding(0, d(a, 1f), 0, 0)
             maxLines = 1
@@ -549,7 +556,7 @@ private fun buildLevelTile(a: MainActivity, id: Int): View {
     col.addView(stars)
 
     col.addView(
-        Ui.text(a, lvl.name, 9.5f, if (unlocked) Pal.slate200 else Pal.slate600, Fonts.sans(a)).apply {
+        Ui.text(a, lvl.name, 10f, if (unlocked) Pal.slate200 else Pal.slate600, Fonts.sans(a)).apply {
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
         }
@@ -562,7 +569,7 @@ private fun buildLevelTile(a: MainActivity, id: Int): View {
                 rec != null -> a.getString(R.string.tile_best_fmt, rec.bestMoves, lvl.parMoves)
                 else -> a.getString(R.string.tile_par_fmt, lvl.parMoves)
             },
-            8.5f,
+            9f,
             if (!unlocked) Pal.slate700 else Pal.slate400,
             Fonts.mono(a)
         ).apply { setPadding(0, d(a, 3f), 0, 0) }
@@ -593,7 +600,7 @@ private class DockItem(
 class PlayScreen(val game: MainActivity) : LinearLayout(game) {
 
     val board = BoardView(game)
-    private val wide = Ui.widthDp(game) >= 1024
+    private val wide = isWideLayout(game)
     private val refreshers = mutableListOf<() -> Unit>()
     private var panelRefreshers: MutableList<() -> Unit> = mutableListOf()
 
@@ -732,8 +739,8 @@ class PlayScreen(val game: MainActivity) : LinearLayout(game) {
             FrameLayout.LayoutParams((size * 0.46f).toInt(), (size * 0.46f).toInt(), Gravity.CENTER)
         )
         col.addView(circle)
-        val labelView = Ui.text(game, label, 9f, Pal.slate400, Fonts.sans(game), bold = true).apply {
-            letterSpacing = 0.08f
+        val labelView = Ui.text(game, label, 10f, Pal.slate400, Fonts.sans(game), bold = true).apply {
+            letterSpacing = 0.06f
             gravity = Gravity.CENTER
             setPadding(0, d(game, 4f), 0, 0)
         }
@@ -961,7 +968,7 @@ class PlayScreen(val game: MainActivity) : LinearLayout(game) {
         settingsRow.addView(settingButton(indexIcon, a.getString(R.string.index_short)) { a.goLevelSelect() }, LinearLayout.LayoutParams(0, WRAP, 1f))
         settings.addView(settingsRow)
 
-        val themeLine = Ui.text(a, "", 10f, Pal.slate500, Fonts.mono(a)).apply {
+        val themeLine = Ui.text(a, "", 10f, Pal.slate400, Fonts.mono(a)).apply {
             setPadding(0, d(a, 8f), 0, 0)
             letterSpacing = 0.08f
         }
@@ -969,7 +976,7 @@ class PlayScreen(val game: MainActivity) : LinearLayout(game) {
         rail.addView(settings, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = d(a, 9f) })
 
         rail.addView(
-            Ui.text(a, a.getString(R.string.controls_hint), 9f, Pal.slate500, Fonts.sans(a)).apply {
+            Ui.text(a, a.getString(R.string.controls_hint), 9.5f, Pal.slate400, Fonts.sans(a)).apply {
                 setPadding(0, d(a, 2f), 0, 0)
             }
         )
@@ -1188,7 +1195,7 @@ class PlayScreen(val game: MainActivity) : LinearLayout(game) {
             LinearLayout.LayoutParams(0, WRAP, 1f)
         )
         headerRow.addView(
-            Ui.circleButton(a, R.drawable.ic_x, 40f, Pal.glass, Pal.slate200, stroke = Color.argb(80, 148, 163, 184)) {
+            Ui.circleButton(a, R.drawable.ic_x, 48f, Pal.glass, Pal.slate200, stroke = Color.argb(80, 148, 163, 184)) {
                 closeHudPanel()
             }.apply { contentDescription = a.getString(R.string.guide_close) }
         )
@@ -1396,7 +1403,7 @@ fun buildGuideOverlay(a: MainActivity): View {
         LinearLayout.LayoutParams(0, WRAP, 1f)
     )
     headerRow.addView(
-        Ui.circleButton(a, R.drawable.ic_x, 40f, Pal.glass, Pal.slate200, stroke = Color.argb(80, 148, 163, 184)) {
+        Ui.circleButton(a, R.drawable.ic_x, 48f, Pal.glass, Pal.slate200, stroke = Color.argb(80, 148, 163, 184)) {
             a.showGuide = false
             a.renderOverlays()
         }.apply { contentDescription = a.getString(R.string.close_guide) }
@@ -1465,7 +1472,7 @@ fun buildAwardsOverlay(a: MainActivity): View {
     )
     headerRow.addView(headCol, LinearLayout.LayoutParams(0, WRAP, 1f))
     headerRow.addView(
-        Ui.circleButton(a, R.drawable.ic_x, 40f, Pal.glass, Pal.slate200, stroke = Color.argb(80, 148, 163, 184)) {
+        Ui.circleButton(a, R.drawable.ic_x, 48f, Pal.glass, Pal.slate200, stroke = Color.argb(80, 148, 163, 184)) {
             a.showAwards = false
             a.renderOverlays()
         }.apply { contentDescription = a.getString(R.string.close_medals) }

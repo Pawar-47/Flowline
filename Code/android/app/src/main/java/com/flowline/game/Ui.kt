@@ -146,18 +146,37 @@ object Ui {
         }
     }
 
+    /** Follows the system "remove animations" developer/reduced-motion setting. */
+    fun motionEnabled(ctx: Context): Boolean {
+        return try {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                android.animation.ValueAnimator.areAnimatorsEnabled()
+            } else {
+                android.provider.Settings.Global.getFloat(
+                    ctx.contentResolver,
+                    android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+                    1f
+                ) != 0f
+            }
+        } catch (e: Exception) {
+            true
+        }
+    }
+
     /** Tap feedback: tick haptic + springy press scale (game-style button juice). */
     fun attachClick(v: View, onClick: () -> Unit) {
         v.isClickable = true
         v.isFocusable = true
         v.setOnClickListener { view ->
             view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-            view.animate().cancel()
-            view.animate().scaleX(0.93f).scaleY(0.93f).setDuration(70)
-                .withEndAction {
-                    view.animate().scaleX(1f).scaleY(1f).setDuration(150)
-                        .setInterpolator(OvershootInterpolator(2.4f)).start()
-                }.start()
+            if (motionEnabled(view.context)) {
+                view.animate().cancel()
+                view.animate().scaleX(0.93f).scaleY(0.93f).setDuration(70)
+                    .withEndAction {
+                        view.animate().scaleX(1f).scaleY(1f).setDuration(150)
+                            .setInterpolator(OvershootInterpolator(2.4f)).start()
+                    }.start()
+            }
             onClick()
         }
     }
@@ -316,6 +335,13 @@ object Ui {
     }
 
     fun animatePanelIn(v: View) {
+        if (!motionEnabled(v.context)) {
+            v.alpha = 1f
+            v.translationY = 0f
+            v.scaleX = 1f
+            v.scaleY = 1f
+            return
+        }
         v.alpha = 0f
         v.translationY = dp(v.context, 10f).toFloat()
         v.scaleX = 0.985f
@@ -326,6 +352,12 @@ object Ui {
 
     /** Springy pop-in for reward elements (stars, badges). */
     fun popIn(v: View, delayMs: Long = 0L) {
+        if (!motionEnabled(v.context)) {
+            v.alpha = 1f
+            v.scaleX = 1f
+            v.scaleY = 1f
+            return
+        }
         v.alpha = 0f
         v.scaleX = 0.2f
         v.scaleY = 0.2f
@@ -334,6 +366,7 @@ object Ui {
     }
 
     fun shake(v: View) {
+        if (!motionEnabled(v.context)) return
         val dx = dp(v.context, 6f).toFloat()
         v.animate().cancel()
         v.translationX = 0f
