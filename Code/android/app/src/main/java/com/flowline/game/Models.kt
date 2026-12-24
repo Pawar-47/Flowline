@@ -72,7 +72,8 @@ class CellFlowInfo(
     var ewEntryDirs: Int? = null,
     var isTurbinePowered: Boolean = false,
     var corroding: Boolean = false,
-    var blockedBackflow: Boolean = false
+    var blockedBackflow: Boolean = false,
+    var corroded: Boolean = false
 )
 
 data class LeakPoint(
@@ -88,7 +89,8 @@ class DrainStatus(
     val fluid: FluidType,
     val decoy: Boolean,
     var connected: Boolean = false,
-    var wrongFluid: Boolean = false
+    var wrongFluid: Boolean = false,
+    var corroded: Boolean = false
 )
 
 class SimulationResult(
@@ -106,7 +108,9 @@ class SimulationResult(
     val allTurbinesSatisfied: Boolean,
     val isWon: Boolean,
     val pressurePercent: Int,
-    val maxDist: Int
+    val maxDist: Int,
+    /** Tiles eaten by the acid back-flood (acid flows backwards through mated pipes). */
+    val corrodedCells: List<Pair<Int, Int>> = emptyList()
 )
 
 enum class SurfaceTheme { VAULT, BLUEPRINT, TITANIUM }

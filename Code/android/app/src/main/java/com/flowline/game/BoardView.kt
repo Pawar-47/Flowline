@@ -53,6 +53,7 @@ class BoardView(context: Context) : View(context) {
     private var prevWon = false
     private var prevDrains = BooleanArray(level.drains.size)
     private var prevTurbines = 0
+    private var prevCorroded = 0
     private var lastLeakSpawn = 0f
     private var lastActionId = 0L
     private var resetKey = ""
@@ -122,6 +123,7 @@ class BoardView(context: Context) : View(context) {
             prevWon = false
             prevDrains = BooleanArray(level.drains.size)
             prevTurbines = 0
+            prevCorroded = 0
             waterFill = 0.18f
             victoryFlash = 0f
             acidFlash = 0f
@@ -219,6 +221,44 @@ class BoardView(context: Context) : View(context) {
             acidFlash = 0.85f
             shakeMag = max(shakeMag, 4.2f)
         }
+
+        // Acid back-flood: the moment corrosion spreads, flash the chamber and spray acid mist
+        val corrodedCount = sim.corrodedCells.size
+        if (corrodedCount > prevCorroded && interactive) {
+            acidFlash = max(acidFlash, 0.95f)
+            shakeMag = max(shakeMag, 5f)
+            if (layout != null) {
+                for ((r, c) in sim.corrodedCells) {
+                    val cx = layout.gridX + (c + 0.5f) * layout.cellSize
+                    val cy = layout.gridY + (r + 0.5f) * layout.cellSize
+                    for (i in 0 until 3) {
+                        particles.add(
+                            Particle(
+                                cx + (random.nextFloat() - 0.5f) * 16f,
+                                cy + (random.nextFloat() - 0.5f) * 16f,
+                                (random.nextFloat() - 0.5f) * 78f,
+                                -34f - random.nextFloat() * 62f,
+                                0.5f + random.nextFloat() * 0.42f, 0.92f,
+                                2.4f + random.nextFloat() * 2.4f,
+                                if (i == 0) 0xFFA3E635.toInt() else 0xFFECFCCB.toInt(),
+                                ParticleKind.ACID, 140f
+                            )
+                        )
+                    }
+                }
+                val first = sim.corrodedCells.firstOrNull()
+                if (first != null) {
+                    popups.add(
+                        FloatingPopup(
+                            layout.gridX + (first.second + 0.5f) * layout.cellSize,
+                            layout.gridY + first.first * layout.cellSize + 4f,
+                            "CORRODED", 0xFFBEF264.toInt(), 1.0f, 1.0f
+                        )
+                    )
+                }
+            }
+        }
+        prevCorroded = corrodedCount
 
         if (sim.isWon && !prevWon && interactive) {
             victoryFlash = 1f
@@ -335,6 +375,23 @@ class BoardView(context: Context) : View(context) {
                     }
                 }
             }
+        }
+
+        // acid bubbling through eaten conduits
+        if (!reducedMotion && sim.corrodedCells.isNotEmpty() && random.nextFloat() < 0.32f && particles.size < 240) {
+            val cell = sim.corrodedCells[random.nextInt(sim.corrodedCells.size)]
+            particles.add(
+                Particle(
+                    layout.gridX + (cell.second + random.nextFloat()) * layout.cellSize,
+                    layout.gridY + (cell.first + 0.3f + random.nextFloat() * 0.6f) * layout.cellSize,
+                    (random.nextFloat() - 0.5f) * 18f,
+                    -24f - random.nextFloat() * 30f,
+                    0.5f + random.nextFloat() * 0.4f, 0.9f,
+                    2f + random.nextFloat() * 2.2f,
+                    ColorUtils.rgba(190, 242, 100, 0.5f),
+                    ParticleKind.ACID, 60f
+                )
+            )
         }
 
         // leak & acid reaction sparks

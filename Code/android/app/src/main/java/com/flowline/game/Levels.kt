@@ -974,11 +974,11 @@ object Levels {
     private fun ladderTier(id: Int): LadderTier {
         val over = id - 17
         return when {
-            over < 4 -> LadderTier("Hard", 8, 7, false, 4, 2, 2, 5, 3, 1, 0, 10)
-            over < 8 -> LadderTier("Master", 8, 7, false, 4, 2, 2, 6, 3, 2, 1, 13)
-            over < 14 -> LadderTier("Expert", 9, 8, true, 5, 3, 3, 7, 4, 2, 1, 16)
-            over < 22 -> LadderTier("Insane", 9, 8, true, 5, 3, 3, 8, 4, 2, 2, 20)
-            else -> LadderTier("Nightmare", 10, 9, true, 6, 3, 3, 9, 5, 2, 2, 24)
+            over < 2 -> LadderTier("Hard", 8, 7, false, 4, 2, 2, 6, 3, 2, 1, 12)
+            over < 6 -> LadderTier("Master", 9, 8, false, 5, 2, 2, 7, 4, 2, 1, 15)
+            over < 15 -> LadderTier("Expert", 9, 8, true, 5, 3, 3, 8, 4, 2, 2, 18)
+            over < 23 -> LadderTier("Insane", 10, 9, true, 6, 3, 3, 10, 4, 2, 2, 22)
+            else -> LadderTier("Nightmare", 10, 9, true, 6, 3, 3, 12, 5, 2, 2, 26)
         }
     }
 
@@ -1251,7 +1251,7 @@ object Levels {
         )
         val solved = applyCoupled(parseGrid(grid), tier.coupled, rng)
         if (!PipeLogic.simulate(rows, cols, sources, drains, solved, true).isWon) return null
-        val scrambled = scrambleTiles(solved, seed, 0.95)
+        val scrambled = scrambleTiles(solved, seed, 0.98)
         val par = PipeLogic.computeParMoves(scrambled)
         if (par < tier.minPar) return null
         return buildLadderLevel(id, tier, rows, cols, sources, drains, scrambled, par, dual = false)
@@ -1325,7 +1325,7 @@ object Levels {
 
         val solved = applyCoupled(parseGrid(grid), tier.coupled, rng)
         if (!PipeLogic.simulate(rows, cols, sources, drains, solved, true).isWon) return null
-        val scrambled = scrambleTiles(solved, seed, 0.95)
+        val scrambled = scrambleTiles(solved, seed, 0.98)
         val par = PipeLogic.computeParMoves(scrambled)
         if (par < tier.minPar) return null
         return buildLadderLevel(id, tier, rows, cols, sources, drains, scrambled, par, dual = true)

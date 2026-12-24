@@ -335,6 +335,7 @@ class MainActivity : AppCompatActivity() {
         val prevPressurized = sim.pressurizedTileCount
         val prevAcid = sim.acidSpills.size
         val prevLeaks = sim.leaks.size
+        val prevCorroded = sim.corrodedCells.size
 
         var coords: List<Pair<Int, Int>> = emptyList()
         var didInvert = false
@@ -399,6 +400,13 @@ class MainActivity : AppCompatActivity() {
                 hullIntegrity = max(0f, hullIntegrity - 8f)
                 popupText = "ACID!"
                 popupColor = Pal.lime400
+            } else if (nextSim.corrodedCells.size > prevCorroded) {
+                combo = 0
+                audio.playAcidSizzle()
+                val eaten = nextSim.corrodedCells.size - prevCorroded
+                hullIntegrity = max(0f, hullIntegrity - min(12f, 2.5f * eaten))
+                popupText = "CORRODED!"
+                popupColor = Pal.lime300
             } else if (nextSim.pressurizedTileCount > prevPressurized && nextSim.leaks.size <= prevLeaks) {
                 combo = min(8, combo + 1)
                 val pts = 50 * combo
@@ -481,10 +489,10 @@ class MainActivity : AppCompatActivity() {
             elapsedSec++
             playScreen?.refresh()
         }
-        if (flowEnabled && sim.acidSpills.isNotEmpty() && now - lastAcidTickMs >= 650L) {
+        if (flowEnabled && (sim.acidSpills.isNotEmpty() || sim.corrodedCells.isNotEmpty()) && now - lastAcidTickMs >= 650L) {
             lastAcidTickMs = now
             audio.playAcidSizzle()
-            val drop = min(18.0, 4.5 * sim.acidSpills.size).toFloat()
+            val drop = min(24.0, 4.5 * sim.acidSpills.size + 2.0 * sim.corrodedCells.size).toFloat()
             hullIntegrity = max(0f, hullIntegrity - drop)
             if (hullIntegrity <= 0f) {
                 audio.playBreachAlarm()

@@ -241,6 +241,120 @@ class EngineParityTest {
         assertFalse(res.isWon)
     }
 
+    private fun gridWith(rows: Int, cols: Int, vararg cells: Triple<Int, Int, Tile>): Array<Array<Tile>> {
+        val tiles = Array(rows) { Array(cols) { Tile(PipeKind.EMPTY) } }
+        for ((r, c, t) in cells) tiles[r][c] = t
+        return tiles
+    }
+
+    @Test
+    fun acidBackfloodsThroughConnectedSteelPipes() {
+        val tiles = gridWith(
+            3, 2,
+            Triple(0, 0, Tile(PipeKind.STRAIGHT)),
+            Triple(1, 0, Tile(PipeKind.TEE)),
+            Triple(2, 0, Tile(PipeKind.STRAIGHT)),
+            Triple(1, 1, Tile(PipeKind.ACID, locked = true))
+        )
+        val res = PipeLogic.simulate(
+            3, 2,
+            listOf(ManifoldValve(0, FluidType.WATER)),
+            listOf(ManifoldValve(0, FluidType.WATER)),
+            tiles, true
+        )
+        assertEquals(1, res.acidSpills.size)
+        assertEquals(1, res.leaks.size)
+        assertTrue(res.corrodedCells.containsAll(listOf(0 to 0, 1 to 0, 2 to 0)))
+        assertTrue(res.cells[0][0].corroded)
+        assertTrue(res.drainStatus[0].corroded)
+        assertFalse(res.drainStatus[0].connected)
+        assertFalse(res.isWon)
+        assertTrue(res.pressurePercent < 100)
+    }
+
+    @Test
+    fun titaniumFittingShrugsOffAcidSpray() {
+        val tiles = gridWith(
+            3, 2,
+            Triple(0, 0, Tile(PipeKind.STRAIGHT)),
+            Triple(1, 0, Tile(PipeKind.TEE, reinforced = true)),
+            Triple(2, 0, Tile(PipeKind.STRAIGHT)),
+            Triple(1, 1, Tile(PipeKind.ACID, locked = true))
+        )
+        val res = PipeLogic.simulate(
+            3, 2,
+            listOf(ManifoldValve(0, FluidType.WATER)),
+            listOf(ManifoldValve(0, FluidType.WATER)),
+            tiles, true
+        )
+        assertEquals(0, res.acidSpills.size)
+        assertTrue(res.leaks.isEmpty())
+        assertTrue(res.corrodedCells.isEmpty())
+        assertTrue(res.drainStatus[0].connected)
+        assertFalse(res.drainStatus[0].corroded)
+        assertTrue(res.isWon)
+        assertEquals(100, res.pressurePercent)
+    }
+
+    @Test
+    fun titaniumTileStopsTheAcidBackflood() {
+        val tiles = gridWith(
+            3, 2,
+            Triple(0, 0, Tile(PipeKind.STRAIGHT)),
+            Triple(1, 0, Tile(PipeKind.TEE)),
+            Triple(2, 0, Tile(PipeKind.STRAIGHT, reinforced = true)),
+            Triple(1, 1, Tile(PipeKind.ACID, locked = true))
+        )
+        val res = PipeLogic.simulate(
+            3, 2,
+            listOf(ManifoldValve(0, FluidType.WATER)),
+            listOf(ManifoldValve(0, FluidType.WATER)),
+            tiles, true
+        )
+        assertEquals(1, res.acidSpills.size)
+        assertTrue(res.corrodedCells.containsAll(listOf(0 to 0, 1 to 0)))
+        assertFalse(res.corrodedCells.contains(2 to 0))
+        assertFalse(res.drainStatus[0].corroded)
+        assertTrue(res.drainStatus[0].connected)
+        assertFalse(res.isWon)
+    }
+
+    @Test
+    fun deadPipeBlocksTheSealUntilItIsPressurized() {
+        val base = gridWith(
+            3, 2,
+            Triple(0, 0, Tile(PipeKind.STRAIGHT)),
+            Triple(1, 0, Tile(PipeKind.STRAIGHT)),
+            Triple(2, 0, Tile(PipeKind.STRAIGHT)),
+            Triple(1, 1, Tile(PipeKind.STRAIGHT, rot = 1, solvedRot = 1))
+        )
+        val single = listOf(ManifoldValve(0, FluidType.WATER))
+        val res = PipeLogic.simulate(3, 2, single, single, base, true)
+        assertTrue(res.allDrainsSatisfied)
+        assertTrue(res.leaks.isEmpty())
+        assertEquals(3, res.pressurizedTileCount)
+        assertEquals(4, res.totalPipeTiles)
+        assertFalse(res.isWon)
+        assertTrue(res.pressurePercent < 100)
+
+        val joined = gridWith(
+            3, 2,
+            Triple(0, 0, Tile(PipeKind.STRAIGHT)),
+            Triple(1, 0, Tile(PipeKind.TEE)),
+            Triple(2, 0, Tile(PipeKind.STRAIGHT)),
+            Triple(1, 1, Tile(PipeKind.ELBOW, rot = 2, solvedRot = 2)),
+            Triple(2, 1, Tile(PipeKind.STRAIGHT))
+        )
+        val drains = listOf(ManifoldValve(0, FluidType.WATER), ManifoldValve(1, FluidType.WATER))
+        val live = PipeLogic.simulate(3, 2, single, drains, joined, true)
+        assertEquals(5, live.pressurizedTileCount)
+        assertEquals(5, live.totalPipeTiles)
+        assertTrue(live.leaks.isEmpty())
+        assertTrue(live.allDrainsSatisfied)
+        assertTrue(live.isWon)
+        assertEquals(100, live.pressurePercent)
+    }
+
     @Test
     fun rotatingASolvedTileBreaksTheSeal() {
         val lvl = Levels.getCampaignLevel(1)

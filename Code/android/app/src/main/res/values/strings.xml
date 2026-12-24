@@ -55,6 +55,8 @@
     <string name="objective_leaks">Open leaks</string>
     <string name="objective_acid">Acid reaction</string>
     <string name="objective_mixing">Fluid mixing</string>
+    <string name="objective_conduits">Conduit network</string>
+    <string name="objective_corrosion">Acid back-flood</string>
     <string name="state_sealed">Sealed</string>
     <string name="state_open">Open</string>
     <string name="state_active">Active</string>
@@ -63,6 +65,9 @@
     <string name="state_corroding_fmt">%1$d Corroding</string>
     <string name="state_spraying_fmt">%1$d Spraying</string>
     <string name="state_fault_fmt">%1$d Fault</string>
+    <string name="state_all_live">All live</string>
+    <string name="state_dead_fmt">%1$d dead</string>
+    <string name="state_corroded_fmt">%1$d eaten</string>
     <string name="btn_rotate">Rotate</string>
     <string name="btn_invert">Invert</string>
     <string name="btn_undo">Undo</string>
@@ -82,7 +87,7 @@
     <string name="on">On</string>
     <string name="off">Off</string>
     <string name="chamber_index">Chamber index</string>
-    <string name="controls_hint">Right-click or Tab flips · Z undo · H hint · R reset</string>
+    <string name="controls_hint">Tap to rotate · tap chrome elbows, diverters and blue checks to flip · every conduit must run live</string>
     <string name="hud_panel_title">Hardware panel</string>
 
     <!-- Round summary -->
@@ -99,7 +104,7 @@
     <!-- Hull breach -->
     <string name="breach_tag">Hull Breach · Acid Corrosion</string>
     <string name="breach_title">Chamber Compromised</string>
-    <string name="breach_body">Pressurized water sprayed into an exposed acid vat and corroded the manifold flange. Redirect flow away from acid trenches before releasing pressure.</string>
+    <string name="breach_body">A steel fitting sprayed into an exposed acid vat and the acid back-flooded your network — corroded drains reject fluid and hull integrity drains to a breach. Seal every port near acid, or cap the run with titanium fittings.</string>
     <string name="btn_retry_chamber">Retry Chamber</string>
 
     <!-- Mechanics guide -->
@@ -108,9 +113,9 @@
     <string name="guide_invert_title">Invertible Pipes (Flipper &amp; Diverter)</string>
     <string name="guide_invert_body">Chrome rail elbows flip diagonally and baffle diverters swap dual isolated curves (N↔E &amp; S↔W vs N↔W &amp; S↔E). Right-click, press Tab, or tap Invert.</string>
     <string name="guide_acid_title">Corrosive Acid Vats</string>
-    <string name="guide_acid_body">No-placement hazard trenches. Leaking pressurized water into acid triggers sizzling corrosion that drains Hull Integrity to a breach!</string>
+    <string name="guide_acid_body">No-placement hazard trenches. A steel pipe that sprays into acid leaks — then the acid back-floods every mated pipe it can reach: corroded drains reject their fluid, turbines seize, hull integrity drains and pressure collapses. Seal off every port near a vat.</string>
     <string name="guide_titanium_title">Titanium Reinforced Pipes</string>
-    <string name="guide_titanium_body">Dark gunmetal armor plating protects joints positioned beside acid trenches from splash pitting.</string>
+    <string name="guide_titanium_body">Dark gunmetal armor plating is acid-proof: spraying from a titanium fitting never leaks, and a titanium tile blocks the back-flood dead, protecting everything behind it.</string>
     <string name="guide_turbine_title">Turbines &amp; Check Valves</string>
     <string name="guide_turbine_body">Power every inline brass impeller. Blue check valves can also be inverted to reverse their permitted arrow direction.</string>
     <string name="guide_anchor_title">Anchors, Bridges &amp; Coupled Gears</string>
@@ -178,4 +183,14 @@
     <string name="reset_desc">Reset chamber</string>
     <string name="back_desc">Back</string>
     <string name="medals_desc">Engineer medals</string>
+    <string name="hud_stars_short">STARS</string>
+    <string name="hud_moves_short">MOVES</string>
+    <string name="hud_seals_short">SEALS</string>
+    <string name="hud_hull_short">HULL</string>
+    <string name="hud_flow_short">FLOW</string>
+    <string name="alert_corrosion_fmt">ACID FLOOD · %1$d EATEN</string>
+    <string name="alert_dead_fmt">%1$d CONDUITS UNPRESSURIZED</string>
+    <string name="hud_meta_fmt">%1$s · %2$d×%3$d</string>
+    <string name="panel_short">PANEL</string>
+    <string name="panel_desc">Hardware panel</string>
 </resources>

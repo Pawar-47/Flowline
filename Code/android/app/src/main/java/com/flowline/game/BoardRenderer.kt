@@ -106,6 +106,11 @@ class BoardRenderer(private val textures: ProceduralTextures) {
         0xFFE879F9.toInt(), 0xFF86198F.toInt(), 0xFFFAE8FF.toInt(),
         Color.argb(224, 250, 232, 255), Color.argb(140, 232, 121, 249)
     )
+    /** Fluid that has been tainted by the acid back-flood. */
+    private val toneAcid = FluidTone(
+        0xFFA3E635.toInt(), 0xFF3F6212.toInt(), 0xFFECFCCB.toInt(),
+        Color.argb(224, 247, 254, 231), Color.argb(140, 163, 230, 53)
+    )
 
     private fun toneOf(f: CellFluid): FluidTone = when (f) {
         CellFluid.AMBER -> toneAmber
@@ -264,7 +269,8 @@ class BoardRenderer(private val textures: ProceduralTextures) {
         fluid: CellFluid,
         timeSec: Float,
         phaseOffset: Float,
-        reducedMotion: Boolean
+        reducedMotion: Boolean,
+        acidTainted: Boolean = false
     ) {
         sp.shader = null
         sp.pathEffect = null
@@ -274,7 +280,7 @@ class BoardRenderer(private val textures: ProceduralTextures) {
         canvas.drawLine(x1, y1, x2, y2, sp)
 
         if (fluid != CellFluid.NONE) {
-            val fc = toneOf(fluid)
+            val fc = if (acidTainted) toneAcid else toneOf(fluid)
             val grad = LinearGradient(
                 x1, y1 - radius, x1, y1 + radius,
                 intArrayOf(fc.edge, fc.core, fc.hi, fc.core, fc.edge),
@@ -707,7 +713,7 @@ class BoardRenderer(private val textures: ProceduralTextures) {
             path.quadTo(0f, 0f, x2 * 0.78f, y2 * 0.78f)
 
             if (fluid != CellFluid.NONE) {
-                val fc = toneOf(fluid)
+                val fc = if (info.corroded) toneAcid else toneOf(fluid)
                 sp.color = fc.glow
                 sp.strokeWidth = glassR * 2.1f + 5f
                 canvas.drawPath(path, sp)
@@ -719,7 +725,7 @@ class BoardRenderer(private val textures: ProceduralTextures) {
             canvas.drawPath(path, sp)
 
             if (fluid != CellFluid.NONE && !reducedMotion) {
-                val fc = toneOf(fluid)
+                val fc = if (info.corroded) toneAcid else toneOf(fluid)
                 sp.color = fc.hi
                 sp.strokeWidth = max(1.4f, glassR * 0.52f)
                 sp.pathEffect = DashPathEffect(floatArrayOf(4f, 7f), -timeSec * 30f)
@@ -765,6 +771,47 @@ class BoardRenderer(private val textures: ProceduralTextures) {
         drawFlange(canvas, flangePos, 0f, flangeLen, flangeThick, false, fv)
         drawFlange(canvas, -flangePos, 0f, flangeLen, flangeThick, false, fv)
         canvas.restore()
+        if (info.corroded) drawCorrosionWash(canvas, cx, cy, cellSize, timeSec, reducedMotion)
+    }
+
+    /** Acid-eaten overlay: lime wash, etched bubbles and a pulsing dashed rim. */
+    private fun drawCorrosionWash(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        cellSize: Float,
+        timeSec: Float,
+        reducedMotion: Boolean
+    ) {
+        val half = cellSize / 2f
+        canvas.save()
+        canvas.translate(cx, cy)
+        p.shader = null
+        p.style = Paint.Style.FILL
+        p.color = Color.argb(46, 132, 204, 22)
+        drawRoundedRect(canvas, -half + 2.5f, -half + 2.5f, cellSize - 5f, cellSize - 5f, 9f, p)
+
+        p.color = Color.argb(128, 190, 242, 100)
+        val r = cellSize
+        canvas.drawCircle(-r * 0.16f, -r * 0.10f, max(1.6f, r * 0.055f), p)
+        canvas.drawCircle(r * 0.14f, r * 0.16f, max(1.4f, r * 0.045f), p)
+        canvas.drawCircle(r * 0.18f, -r * 0.18f, max(1.2f, r * 0.035f), p)
+        canvas.drawCircle(-r * 0.20f, r * 0.15f, max(1.2f, r * 0.03f), p)
+
+        sp.shader = null
+        sp.strokeCap = Paint.Cap.ROUND
+        sp.strokeWidth = max(1.4f, cellSize * 0.035f)
+        sp.color = Color.argb(205, 163, 230, 53)
+        sp.pathEffect = DashPathEffect(
+            floatArrayOf(cellSize * 0.14f, cellSize * 0.10f),
+            if (reducedMotion) 0f else -timeSec * 16f
+        )
+        val path = Path()
+        val rr = max(6f, cellSize * 0.11f)
+        path.addRoundRect(-half + 3f, -half + 3f, half - 3f, half - 3f, rr, rr, Path.Direction.CW)
+        canvas.drawPath(path, sp)
+        sp.pathEffect = null
+        canvas.restore()
     }
 
     // ------------------------------------------------------------------ pipe tile
@@ -783,6 +830,7 @@ class BoardRenderer(private val textures: ProceduralTextures) {
     ) {
         if (tile.kind == PipeKind.DIVERTER) {
             drawDiverterTile(canvas, tile, flow, anim, cx, cy, cellSize, timeSec, reducedMotion)
+            if (flow.corroded) drawCorrosionWash(canvas, cx, cy, cellSize, timeSec, reducedMotion)
             return
         }
 
@@ -821,7 +869,10 @@ class BoardRenderer(private val textures: ProceduralTextures) {
             canvas.drawRect(-half + 3f, -pipeR + 5f, -half + 3f + cellSize, -pipeR + 5f + pipeR * 2f, p)
 
             drawSteelCylinder(canvas, -half, 0f, half, 0f, pipeR * 0.94f, "iron")
-            drawFluidChannelSegment(canvas, -half, 0f, half, 0f, glassR * 0.92f, flow.ewFluid ?: CellFluid.NONE, timeSec, fluidDist, reducedMotion)
+            drawFluidChannelSegment(
+                canvas, -half, 0f, half, 0f, glassR * 0.92f, flow.ewFluid ?: CellFluid.NONE,
+                timeSec, fluidDist, reducedMotion, acidTainted = flow.corroded
+            )
             drawFlange(canvas, -flangePos, 0f, flangeLen * 0.92f, flangeThick * 0.9f, false, "iron")
             drawFlange(canvas, flangePos, 0f, flangeLen * 0.92f, flangeThick * 0.9f, false, "iron")
 
@@ -829,7 +880,10 @@ class BoardRenderer(private val textures: ProceduralTextures) {
             canvas.drawRect(-pipeR * 1.38f, -pipeR * 1.05f, pipeR * 1.38f, pipeR * 1.05f, p)
 
             drawSteelCylinder(canvas, 0f, -half, 0f, half, pipeR * 1.08f, if (tile.reinforced) "titanium" else "steel")
-            drawFluidChannelSegment(canvas, 0f, -half, 0f, half, glassR * 1.02f, flow.fluid, timeSec, fluidDist, reducedMotion)
+            drawFluidChannelSegment(
+                canvas, 0f, -half, 0f, half, glassR * 1.02f, flow.fluid,
+                timeSec, fluidDist, reducedMotion, acidTainted = flow.corroded
+            )
             val fv = if (tile.reinforced) "titanium" else "brass"
             drawFlange(canvas, 0f, -flangePos, flangeLen * 1.04f, flangeThick, true, fv)
             drawFlange(canvas, 0f, flangePos, flangeLen * 1.04f, flangeThick, true, fv)
@@ -845,6 +899,7 @@ class BoardRenderer(private val textures: ProceduralTextures) {
                 }
             }
             canvas.restore()
+            if (flow.corroded) drawCorrosionWash(canvas, cx, cy, cellSize, timeSec, reducedMotion)
             return
         }
 
@@ -914,7 +969,10 @@ class BoardRenderer(private val textures: ProceduralTextures) {
         }
 
         for (arm in arms) drawSteelCylinder(canvas, 0f, 0f, arm.ex, arm.ey, pipeR, matStyle)
-        for (arm in arms) drawFluidChannelSegment(canvas, 0f, 0f, arm.ex, arm.ey, glassR, flow.fluid, timeSec, fluidDist, reducedMotion)
+        for (arm in arms) drawFluidChannelSegment(
+            canvas, 0f, 0f, arm.ex, arm.ey, glassR, flow.fluid,
+            timeSec, fluidDist, reducedMotion, acidTainted = flow.corroded
+        )
 
         if (flow.corroding) {
             sp.shader = null
@@ -1103,6 +1161,7 @@ class BoardRenderer(private val textures: ProceduralTextures) {
             }
         }
         canvas.restore()
+        if (flow.corroded) drawCorrosionWash(canvas, cx, cy, cellSize, timeSec, reducedMotion)
     }
 
     // ------------------------------------------------------------------ reservoir
@@ -1356,6 +1415,27 @@ class BoardRenderer(private val textures: ProceduralTextures) {
                     if (info.dist >= 0) info.dist.toFloat() else 0f
                 )
             }
+        }
+
+        // 7b. corroded drain valves
+        for (ds in sim.drainStatus) {
+            if (!ds.corroded) continue
+            val cx = gridX + (ds.col + 0.5f) * cellSize
+            val cy = layout.botManifoldY
+            val pulse = if (state.reducedMotion) 0.5f else 0.5f + 0.5f * sin(state.timeSec * 5.2f + ds.col * 1.7f)
+            canvas.save()
+            p.shader = null
+            p.style = Paint.Style.FILL
+            p.color = Color.argb((50 + pulse * 40).toInt(), 163, 230, 53)
+            canvas.drawCircle(cx, cy, cellSize * (0.42f + pulse * 0.05f), p)
+            p.color = Color.argb(210, 190, 242, 100)
+            canvas.drawCircle(cx - cellSize * 0.16f, cy - cellSize * 0.10f, max(2f, cellSize * 0.05f), p)
+            canvas.drawCircle(cx + cellSize * 0.12f, cy + cellSize * 0.12f, max(1.6f, cellSize * 0.04f), p)
+            sp.color = Color.argb(210, 132, 204, 22)
+            sp.strokeWidth = max(1.5f, cellSize * 0.035f)
+            sp.pathEffect = null
+            canvas.drawCircle(cx, cy, cellSize * 0.34f, sp)
+            canvas.restore()
         }
 
         // 8. hint reticle

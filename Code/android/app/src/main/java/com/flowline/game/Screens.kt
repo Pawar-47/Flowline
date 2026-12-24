@@ -204,20 +204,10 @@ fun buildHeader(a: MainActivity): View {
                 row.addView(brandMark(a))
                 row.addView(View(a), LinearLayout.LayoutParams(0, 1, 1f))
             } else {
-                val col = LinearLayout(a).apply {
-                    orientation = LinearLayout.VERTICAL
-                    gravity = Gravity.CENTER
-                }
-                col.addView(Ui.text(a, levelTag(a), 9f, Pal.amber300, Fonts.mono(a), bold = true).apply {
-                    letterSpacing = 0.16f
-                    gravity = Gravity.CENTER
-                })
-                col.addView(Ui.text(a, a.level.name, 16f, Pal.slate50, Fonts.display(a), bold = true).apply {
-                    gravity = Gravity.CENTER
-                    maxLines = 1
-                    ellipsize = TextUtils.TruncateAt.END
-                })
-                row.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
+                row.addView(
+                    levelBadge(a),
+                    LinearLayout.LayoutParams(0, WRAP, 1f).apply { setMargins(d(a, 8f), 0, d(a, 8f), 0) }
+                )
             }
             row.addView(
                 Ui.circleButton(a, R.drawable.ic_refresh_cw, 48f, Color.argb(52, 245, 158, 11), Pal.amber300, stroke = Pal.amber500) {
@@ -233,6 +223,59 @@ fun buildHeader(a: MainActivity): View {
         LinearLayout.LayoutParams(MATCH, d(a, 1f))
     )
     return wrap
+}
+
+/** Game-style header badge: chamber number tile + name + tier meta. */
+private fun levelBadge(a: MainActivity): View {
+    val pill = LinearLayout(a).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        background = Ui.roundedBg(a, Color.argb(228, 13, 28, 49), 24f, Color.argb(125, 245, 158, 11), 1.5f)
+        setPadding(d(a, 5f), d(a, 5f), d(a, 12f), d(a, 5f))
+        elevation = d(a, 3f).toFloat()
+    }
+    val numeric = !a.level.isDaily && !a.level.isProcedural
+    val tile = FrameLayout(a).apply {
+        background = if (numeric) {
+            Ui.gradientBg(a, Ui.AMBER_GRADIENT, 14f, Color.argb(170, 254, 243, 199), 1.2f)
+        } else {
+            Ui.ovalBg(a, Pal.glass2, Color.argb(120, 125, 211, 252), 1.5f)
+        }
+    }
+    if (numeric) {
+        tile.addView(
+            Ui.text(a, num(a.level.id), 15f, Pal.slate950, Fonts.mono(a), bold = true).apply { gravity = Gravity.CENTER },
+            FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER)
+        )
+    } else {
+        tile.addView(
+            Ui.icon(a, if (a.level.isDaily) R.drawable.ic_calendar else R.drawable.ic_shuffle, 18f, Pal.sky200),
+            FrameLayout.LayoutParams(d(a, 18f), d(a, 18f), Gravity.CENTER)
+        )
+    }
+    pill.addView(tile, LinearLayout.LayoutParams(d(a, 38f), d(a, 38f)))
+
+    val col = LinearLayout(a).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(d(a, 9f), 0, 0, 0)
+    }
+    col.addView(Ui.text(a, levelTag(a), 8.5f, Pal.amber300, Fonts.mono(a), bold = true).apply {
+        letterSpacing = 0.16f
+        maxLines = 1
+    })
+    col.addView(Ui.text(a, a.level.name, 14f, Pal.slate50, Fonts.display(a), bold = true).apply {
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
+    })
+    col.addView(
+        Ui.text(
+            a,
+            a.getString(R.string.hud_meta_fmt, a.level.difficulty.uppercase(), a.level.cols, a.level.rows),
+            8.5f, tierColor(a.level.difficulty), Fonts.mono(a), bold = true
+        ).apply { letterSpacing = 0.1f; maxLines = 1 }
+    )
+    pill.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
+    return pill
 }
 
 // ---------------------------------------------------------------------------- title menu
@@ -632,22 +675,32 @@ class PlayScreen(val game: MainActivity) : LinearLayout(game) {
     private val refreshers = mutableListOf<() -> Unit>()
     private var panelRefreshers: MutableList<() -> Unit> = mutableListOf()
 
-    private lateinit var hudStars: LinearLayout
-    private lateinit var hudMoves: TextView
-    private lateinit var hudDrains: TextView
+    private lateinit var hudStarsRow: LinearLayout
     private lateinit var hudComboChip: LinearLayout
-    private lateinit var hudCombo: TextView
-    private lateinit var hudHullRow: LinearLayout
+    private lateinit var hudComboText: TextView
+    private lateinit var hudMovesValue: TextView
+    private lateinit var hudMovesBar: BarView
+    private lateinit var hudSealsValue: TextView
+    private lateinit var hudSealsBar: BarView
+    private lateinit var hudFlowCard: LinearLayout
+    private lateinit var hudFlowValue: TextView
+    private lateinit var hudFlowBar: BarView
+    private lateinit var hudAlert: TextView
+    private lateinit var hudHullCard: LinearLayout
     private lateinit var hudHullBar: BarView
-    private lateinit var hudHullPct: TextView
+    private lateinit var hudHullValue: TextView
+    private lateinit var hudHullIcon: ImageView
 
     private lateinit var toolItem: DockItem
     private lateinit var undoItem: DockItem
-    private lateinit var audioItem: DockItem
 
     init {
         orientation = if (wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
-        setBackgroundColor(Pal.bgDeep)
+        background = Ui.gradientBg(
+            game,
+            intArrayOf(0xFF12294A, 0xFF0A1A2E, 0xFF050D18),
+            0f, horizontal = false
+        )
 
         board.audio = game.audio
         board.onTileAction = { r, c, gesture -> game.handleTileAction(r, c, gesture) }
@@ -656,122 +709,254 @@ class PlayScreen(val game: MainActivity) : LinearLayout(game) {
         )
 
         if (wide) {
-            addView(board, LinearLayout.LayoutParams(0, MATCH, 1f))
+            addView(
+                buildBoardBay(),
+                LinearLayout.LayoutParams(0, MATCH, 1f).apply { setMargins(d(game, 10f), d(game, 10f), d(game, 10f), d(game, 10f)) }
+            )
             val railW = if (Ui.widthDp(game) < 900) 320f else 372f
             addView(makeRail(embedded = false), LinearLayout.LayoutParams(d(game, railW), MATCH))
         } else {
             addView(
-                buildHudStrip(),
+                buildHudDeck(),
                 LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(d(game, 10f), d(game, 8f), d(game, 10f), 0) }
             )
-            addView(board, LinearLayout.LayoutParams(MATCH, 0, 1f))
+            addView(
+                buildBoardBay(),
+                LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(d(game, 10f), d(game, 8f), d(game, 10f), 0) }
+            )
             addView(
                 buildDock(),
-                LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(d(game, 10f), d(game, 6f), d(game, 10f), d(game, 10f)) }
+                LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(d(game, 10f), d(game, 8f), d(game, 10f), d(game, 12f)) }
             )
         }
         refresh()
     }
 
-    // ------------------------------------------------------------------ HUD strip (portrait)
+    // ------------------------------------------------------------------ mission console (portrait)
 
-    private fun buildHudStrip(): View {
-        val strip = LinearLayout(game).apply {
-            orientation = LinearLayout.VERTICAL
-            background = Ui.roundedBg(game, Color.argb(222, 10, 22, 38), 18f, Color.argb(76, 148, 163, 184), 1f)
-            setPadding(d(game, 12f), d(game, 8f), d(game, 10f), d(game, 8f))
-            isClickable = true
+    private fun deckCard(stroke: Int): LinearLayout = LinearLayout(game).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        background = Ui.roundedBg(game, Color.argb(238, 12, 27, 48), 20f, stroke, 1.4f)
+        setPadding(d(game, 5f), d(game, 9f), d(game, 5f), d(game, 8f))
+        elevation = d(game, 4f).toFloat()
+        minimumHeight = d(game, 66f)
+    }
+
+    private fun deckLabel(text: String): TextView =
+        Ui.text(game, text, 8f, Pal.slate400, Fonts.mono(game), bold = true).apply {
+            letterSpacing = 0.18f
+            gravity = Gravity.CENTER
+            setPadding(0, d(game, 5f), 0, 0)
         }
-        Ui.attachClick(strip) { openHudPanel() }
 
-        val row = Ui.hRow(game)
-        hudStars = Ui.starRow(game, 0, 14f)
-        row.addView(hudStars)
-        row.addView(Ui.spacer(game, 10, 0))
-        hudMoves = Ui.text(game, "", 12f, Pal.slate100, Fonts.mono(game), bold = true)
-        row.addView(hudMoves)
-        row.addView(Ui.spacer(game, 10, 0))
-        val drainsChip = Ui.hRow(game)
-        drainsChip.addView(Ui.icon(game, R.drawable.ic_droplets, 14f, Pal.sky400))
-        drainsChip.addView(Ui.spacer(game, 4, 0))
-        hudDrains = Ui.text(game, "", 12f, Pal.slate100, Fonts.mono(game), bold = true)
-        drainsChip.addView(hudDrains)
-        row.addView(drainsChip)
-        row.addView(Ui.spacer(game, 8, 0))
+    private fun buildHudDeck(): View {
+        val deck = LinearLayout(game).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
 
-        hudComboChip = Ui.hRow(game)
-        hudComboChip.setBackground(Ui.roundedBg(game, Color.argb(56, 52, 211, 153), 10f))
-        hudComboChip.setPadding(d(game, 6f), d(game, 2f), d(game, 6f), d(game, 2f))
-        hudCombo = Ui.text(game, "", 11f, Pal.emerald400, Fonts.mono(game), bold = true)
-        hudComboChip.addView(hudCombo)
-        row.addView(hudComboChip)
+        // stars + chain
+        val starsCard = deckCard(Color.argb(120, 251, 191, 36))
+        hudStarsRow = Ui.starRow(game, 0, 15f)
+        hudStarsRow.gravity = Gravity.CENTER
+        starsCard.addView(hudStarsRow)
+        hudComboChip = Ui.hRow(game).apply {
+            background = Ui.roundedBg(game, Color.argb(70, 52, 211, 153), 9f)
+            setPadding(d(game, 6f), d(game, 2f), d(game, 6f), d(game, 2f))
+        }
+        hudComboText = Ui.text(game, "", 9f, Pal.emerald300, Fonts.mono(game), bold = true)
+        hudComboChip.addView(hudComboText)
+        starsCard.addView(hudComboChip, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = d(game, 4f) })
+        starsCard.addView(deckLabel(game.getString(R.string.hud_stars_short)))
+        deck.addView(starsCard, LinearLayout.LayoutParams(0, WRAP, 1f))
 
-        row.addView(View(game), LinearLayout.LayoutParams(0, 1, 1f))
-        row.addView(Ui.icon(game, R.drawable.ic_chevron_up, 18f, Pal.slate400))
-        strip.addView(row)
+        // moves vs par
+        val movesCard = deckCard(Color.argb(120, 56, 189, 248))
+        hudMovesValue = Ui.text(game, "0/0", 16f, Pal.slate50, Fonts.mono(game), bold = true).apply { gravity = Gravity.CENTER }
+        movesCard.addView(hudMovesValue)
+        hudMovesBar = BarView(game)
+        movesCard.addView(hudMovesBar, LinearLayout.LayoutParams(MATCH, d(game, 5f)).apply { topMargin = d(game, 6f) })
+        movesCard.addView(deckLabel(game.getString(R.string.hud_moves_short)))
+        deck.addView(movesCard, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = d(game, 6f) })
 
-        hudHullRow = Ui.hRow(game)
-        hudHullRow.setPadding(0, d(game, 7f), 0, 0)
-        hudHullRow.addView(Ui.icon(game, R.drawable.ic_shield, 13f, Pal.slate300))
-        hudHullRow.addView(Ui.spacer(game, 5, 0))
+        // sealed drains
+        val sealsCard = deckCard(Color.argb(120, 52, 211, 153))
+        val sealsRow = Ui.hRow(game).apply { gravity = Gravity.CENTER }
+        sealsRow.addView(Ui.icon(game, R.drawable.ic_droplets, 13f, Pal.emerald400))
+        sealsRow.addView(Ui.spacer(game, 3, 0))
+        hudSealsValue = Ui.text(game, "0/0", 15f, Pal.sky200, Fonts.mono(game), bold = true)
+        sealsRow.addView(hudSealsValue)
+        sealsCard.addView(sealsRow)
+        hudSealsBar = BarView(game)
+        sealsCard.addView(hudSealsBar, LinearLayout.LayoutParams(MATCH, d(game, 5f)).apply { topMargin = d(game, 6f) })
+        sealsCard.addView(deckLabel(game.getString(R.string.hud_seals_short)))
+        deck.addView(sealsCard, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = d(game, 6f) })
+
+        // conduit coverage (non-acid chambers)
+        hudFlowCard = deckCard(Color.argb(120, 56, 189, 248))
+        hudFlowValue = Ui.text(game, "100%", 16f, Pal.sky200, Fonts.mono(game), bold = true).apply { gravity = Gravity.CENTER }
+        hudFlowCard.addView(hudFlowValue)
+        hudFlowBar = BarView(game)
+        hudFlowCard.addView(hudFlowBar, LinearLayout.LayoutParams(MATCH, d(game, 5f)).apply { topMargin = d(game, 6f) })
+        hudFlowCard.addView(deckLabel(game.getString(R.string.hud_flow_short)))
+        deck.addView(hudFlowCard, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = d(game, 6f) })
+
+        // hull (acid chambers)
+        hudHullCard = deckCard(Color.argb(120, 163, 230, 53))
+        val hullRow = Ui.hRow(game).apply { gravity = Gravity.CENTER }
+        hudHullIcon = Ui.icon(game, R.drawable.ic_shield, 13f, Pal.lime300)
+        hullRow.addView(hudHullIcon)
+        hullRow.addView(Ui.spacer(game, 3, 0))
+        hudHullValue = Ui.text(game, "100%", 15f, Pal.lime300, Fonts.mono(game), bold = true)
+        hullRow.addView(hudHullValue)
+        hudHullCard.addView(hullRow)
         hudHullBar = BarView(game)
-        hudHullRow.addView(hudHullBar, LinearLayout.LayoutParams(0, d(game, 8f), 1f))
-        hudHullRow.addView(Ui.spacer(game, 8, 0))
-        hudHullPct = Ui.text(game, "", 11f, Pal.lime300, Fonts.mono(game), bold = true)
-        hudHullRow.addView(hudHullPct)
-        strip.addView(hudHullRow)
+        hudHullCard.addView(hudHullBar, LinearLayout.LayoutParams(MATCH, d(game, 5f)).apply { topMargin = d(game, 6f) })
+        hudHullCard.addView(deckLabel(game.getString(R.string.hud_hull_short)))
+        deck.addView(hudHullCard, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = d(game, 6f) })
 
         refreshers.add {
-            Ui.setStars(hudStars, game.projectedStars(), 14f)
-            hudMoves.text = game.getString(R.string.moves_fmt, game.moves, game.level.parMoves)
-            hudDrains.text = "${game.sealedDrains()}/${game.activeDrains()}"
+            Ui.setStars(hudStarsRow, game.projectedStars(), 15f)
             val showCombo = game.combo >= 2
             hudComboChip.visibility = if (showCombo) View.VISIBLE else View.GONE
-            if (showCombo) hudCombo.text = game.getString(R.string.combo_short_fmt, game.combo)
+            if (showCombo) hudComboText.text = game.getString(R.string.combo_short_fmt, game.combo)
+
+            val par = game.level.parMoves
+            val star2 = game.level.star2Moves
+            hudMovesValue.text = "${game.moves}/$par"
+            val ratio = if (star2 > 0) (game.moves.toFloat() / star2).coerceIn(0f, 1f) else 0f
+            hudMovesBar.progress = ratio * 100f
+            val overPar = game.moves > par
+            val overStar2 = game.moves > star2
+            hudMovesBar.fillColor = when {
+                overStar2 -> Pal.rose500
+                overPar -> Pal.amber400
+                else -> Pal.emerald400
+            }
+            hudMovesValue.setTextColor(
+                when {
+                    overStar2 -> Pal.rose400
+                    overPar -> Pal.amber300
+                    else -> Pal.slate50
+                }
+            )
+
+            val active = game.activeDrains()
+            val sealedCount = game.sealedDrains()
+            hudSealsValue.text = "$sealedCount/$active"
+            hudSealsBar.progress = if (active > 0) sealedCount * 100f / active else 0f
+            val allSealed = active > 0 && sealedCount == active
+            hudSealsBar.fillColor = if (allSealed) Pal.emerald400 else Pal.sky400
+            hudSealsValue.setTextColor(if (allSealed) Pal.emerald400 else Pal.sky200)
+
             val acid = game.level.hasAcidHazards
-            hudHullRow.visibility = if (acid) View.VISIBLE else View.GONE
+            hudHullCard.visibility = if (acid) View.VISIBLE else View.GONE
+            hudFlowCard.visibility = if (acid) View.GONE else View.VISIBLE
+
+            val totalPipes = game.sim.totalPipeTiles
+            val livePipes = game.sim.pressurizedTileCount
+            val allLive = totalPipes == 0 || livePipes == totalPipes
+            val flowPct = if (totalPipes > 0) livePipes * 100f / totalPipes else 100f
+            hudFlowValue.text = "${flowPct.toInt()}%"
+            hudFlowBar.progress = flowPct
+            hudFlowBar.fillColor = if (allLive) Pal.emerald400 else Pal.amber400
+            hudFlowValue.setTextColor(if (allLive) Pal.sky200 else Pal.amber300)
+
+            val corroded = game.sim.corrodedCells.size
+            when {
+                corroded > 0 -> {
+                    hudAlert.visibility = View.VISIBLE
+                    hudAlert.text = game.getString(R.string.alert_corrosion_fmt, corroded)
+                    hudAlert.setTextColor(Pal.lime300)
+                    hudAlert.background = Ui.roundedBg(
+                        game, Color.argb(70, 132, 204, 22), 14f, Color.argb(125, 163, 230, 53), 1f
+                    )
+                }
+                !allLive -> {
+                    hudAlert.visibility = View.VISIBLE
+                    hudAlert.text = game.getString(R.string.alert_dead_fmt, totalPipes - livePipes)
+                    hudAlert.setTextColor(Pal.amber300)
+                    hudAlert.background = Ui.roundedBg(
+                        game, Color.argb(60, 245, 158, 11), 14f, Color.argb(110, 251, 191, 36), 1f
+                    )
+                }
+                else -> hudAlert.visibility = View.GONE
+            }
+
             if (acid) {
                 hudHullBar.progress = game.hullIntegrity
                 hudHullBar.fillColor = when {
                     game.hullIntegrity < 35f -> Pal.rose500
-                    game.sim.acidSpills.isNotEmpty() -> Pal.lime400
+                    game.sim.corrodedCells.isNotEmpty() || game.sim.acidSpills.isNotEmpty() -> Pal.lime400
                     else -> Pal.emerald400
                 }
-                hudHullPct.text = game.getString(R.string.hull_short_fmt, game.hullIntegrity.toInt())
-                hudHullPct.setTextColor(if (game.hullIntegrity < 40f) Pal.rose400 else Pal.lime300)
+                hudHullValue.text = game.getString(R.string.hull_short_fmt, game.hullIntegrity.toInt())
+                val low = game.hullIntegrity < 40f
+                hudHullValue.setTextColor(if (low) Pal.rose400 else Pal.lime300)
+                hudHullIcon.imageTintList = ColorStateList.valueOf(if (low) Pal.rose400 else Pal.lime300)
             }
         }
-        return strip
+
+        hudAlert = Ui.text(game, "", 10f, Pal.amber300, Fonts.mono(game), bold = true).apply {
+            letterSpacing = 0.14f
+            gravity = Gravity.CENTER
+            setPadding(d(game, 12f), d(game, 6f), d(game, 12f), d(game, 6f))
+            visibility = View.GONE
+        }
+        val wrap = LinearLayout(game).apply { orientation = LinearLayout.VERTICAL }
+        wrap.addView(deck, LinearLayout.LayoutParams(MATCH, WRAP))
+        wrap.addView(hudAlert, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = d(game, 6f) })
+        return wrap
     }
 
-    // ------------------------------------------------------------------ thumb dock (portrait)
+    /** Bezel that frames the board like a built-in machine bay. */
+    private fun buildBoardBay(): View {
+        val bay = FrameLayout(game).apply {
+            background = Ui.gradientBg(
+                game,
+                intArrayOf(0xFF22496F, 0xFF122A47, 0xFF07111F),
+                30f, Color.argb(135, 251, 191, 36), 1.8f, horizontal = false
+            )
+            setPadding(d(game, 5f), d(game, 5f), d(game, 5f), d(game, 5f))
+            elevation = d(game, 9f).toFloat()
+        }
+        board.background = Ui.roundedBg(game, Pal.bgDeep, 25f)
+        board.clipToOutline = true
+        (board.parent as? ViewGroup)?.removeView(board)
+        bay.addView(board, FrameLayout.LayoutParams(MATCH, MATCH))
+        return bay
+    }
+
+    // ------------------------------------------------------------------ control deck (portrait)
 
     private fun dockItem(iconRes: Int, label: String, big: Boolean, onClick: () -> Unit): DockItem {
         val col = LinearLayout(game).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(d(game, 2f), d(game, 2f), d(game, 2f), d(game, 2f))
+            setPadding(d(game, 2f), d(game, 1f), d(game, 2f), d(game, 1f))
         }
-        val size = d(game, if (big) 62f else 46f)
+        val size = d(game, if (big) 68f else 46f)
         val circle = FrameLayout(game).apply {
             layoutParams = LinearLayout.LayoutParams(size, size)
-            background = Ui.ovalBg(game, Pal.glass2, Color.argb(90, 148, 163, 184), 1.5f)
-            elevation = d(game, 4f).toFloat()
+            background = Ui.ovalBg(game, Pal.glass2, Color.argb(96, 148, 163, 184), 1.5f)
+            elevation = d(game, if (big) 9f else 4f).toFloat()
         }
         val icon = ImageView(game).apply {
             setImageResource(iconRes)
-            imageTintList = ColorStateList.valueOf(Pal.slate100)
+            imageTintList = ColorStateList.valueOf(if (big) Pal.slate950 else Pal.slate100)
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
-        circle.addView(
-            icon,
-            FrameLayout.LayoutParams((size * 0.46f).toInt(), (size * 0.46f).toInt(), Gravity.CENTER)
-        )
+        val iconSize = (size * if (big) 0.46f else 0.48f).toInt()
+        circle.addView(icon, FrameLayout.LayoutParams(iconSize, iconSize, Gravity.CENTER))
         col.addView(circle)
-        val labelView = Ui.text(game, label, 10f, Pal.slate400, Fonts.sans(game), bold = true).apply {
-            letterSpacing = 0.06f
+        val labelView = Ui.text(
+            game, label, if (big) 10.5f else 9.5f,
+            if (big) Pal.amber300 else Pal.slate400, Fonts.sans(game), bold = true
+        ).apply {
+            letterSpacing = 0.08f
             gravity = Gravity.CENTER
-            setPadding(0, d(game, 4f), 0, 0)
+            setPadding(0, d(game, 5f), 0, 0)
         }
         col.addView(labelView)
         Ui.attachClick(col, onClick)
@@ -782,16 +967,14 @@ class PlayScreen(val game: MainActivity) : LinearLayout(game) {
         val dock = LinearLayout(game).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(d(game, 8f), d(game, 8f), d(game, 8f), d(game, 8f))
-            background = Ui.roundedBg(game, Color.argb(242, 10, 22, 38), 26f, Color.argb(90, 148, 163, 184), 1f)
-            elevation = d(game, 10f).toFloat()
+            setPadding(d(game, 7f), d(game, 10f), d(game, 7f), d(game, 10f))
+            background = Ui.gradientBg(
+                game,
+                intArrayOf(0xFF1B3D63, 0xFF0E233C, 0xFF071322),
+                32f, Color.argb(150, 125, 211, 252), 1.6f, horizontal = false
+            )
+            elevation = d(game, 14f).toFloat()
         }
-
-        toolItem = dockItem(R.drawable.ic_rotate_cw, game.getString(R.string.rotate_short), true) {
-            game.toolMode = if (game.toolMode == ToolMode.ROTATE) ToolMode.INVERT else ToolMode.ROTATE
-            refresh()
-        }
-        dock.addView(toolItem.view, LinearLayout.LayoutParams(0, WRAP, 1.18f))
 
         undoItem = dockItem(R.drawable.ic_undo_2, game.getString(R.string.undo_short), false) { game.undo() }
         dock.addView(undoItem.view, LinearLayout.LayoutParams(0, WRAP, 1f))
@@ -800,31 +983,29 @@ class PlayScreen(val game: MainActivity) : LinearLayout(game) {
             dockItem(R.drawable.ic_help_circle, game.getString(R.string.hint_short), false) { game.hint() }.view,
             LinearLayout.LayoutParams(0, WRAP, 1f)
         )
+
+        toolItem = dockItem(R.drawable.ic_rotate_cw, game.getString(R.string.rotate_short), true) {
+            game.toolMode = if (game.toolMode == ToolMode.ROTATE) ToolMode.INVERT else ToolMode.ROTATE
+            refresh()
+        }
+        dock.addView(toolItem.view, LinearLayout.LayoutParams(0, WRAP, 1.34f))
+
         dock.addView(
             dockItem(R.drawable.ic_droplets, game.getString(R.string.theme_short), false) { game.cycleTheme() }.view,
             LinearLayout.LayoutParams(0, WRAP, 1f)
         )
 
-        audioItem = dockItem(
-            if (game.save.muted) R.drawable.ic_volume_x else R.drawable.ic_volume_2,
-            game.getString(if (game.save.muted) R.string.muted_short else R.string.sound_short),
-            false
-        ) { game.toggleMute() }
-        dock.addView(audioItem.view, LinearLayout.LayoutParams(0, WRAP, 1f))
-
         dock.addView(
-            dockItem(R.drawable.ic_book_open, game.getString(R.string.levels_short), false) {
-                game.goLevelSelect()
-            }.view,
+            dockItem(R.drawable.ic_gauge, game.getString(R.string.panel_short), false) { openHudPanel() }.view,
             LinearLayout.LayoutParams(0, WRAP, 1f)
         )
 
         refreshers.add {
             val invert = game.toolMode == ToolMode.INVERT
             toolItem.circle.background = if (invert) {
-                Ui.gradientBg(game, Ui.CYAN_GRADIENT, 31f, Color.argb(120, 224, 242, 254), 1.5f)
+                Ui.gradientBg(game, Ui.CYAN_GRADIENT, 34f, Color.argb(190, 224, 242, 254), 2.2f)
             } else {
-                Ui.gradientBg(game, Ui.AMBER_GRADIENT, 31f, Color.argb(160, 254, 243, 199), 1.5f)
+                Ui.gradientBg(game, Ui.AMBER_GRADIENT, 34f, Color.argb(200, 254, 243, 199), 2.2f)
             }
             toolItem.icon.setImageResource(if (invert) R.drawable.ic_arrow_left_right else R.drawable.ic_rotate_cw)
             toolItem.icon.imageTintList = ColorStateList.valueOf(Pal.slate950)
@@ -834,10 +1015,6 @@ class PlayScreen(val game: MainActivity) : LinearLayout(game) {
             val canUndo = game.history.isNotEmpty()
             undoItem.view.alpha = if (canUndo) 1f else 0.35f
             undoItem.view.isEnabled = canUndo
-
-            audioItem.icon.setImageResource(if (game.save.muted) R.drawable.ic_volume_x else R.drawable.ic_volume_2)
-            audioItem.label.text = game.getString(if (game.save.muted) R.string.muted_short else R.string.sound_short)
-            audioItem.icon.imageTintList = ColorStateList.valueOf(if (game.save.muted) Pal.slate500 else Pal.slate100)
         }
         return dock
     }
@@ -1141,6 +1318,16 @@ class PlayScreen(val game: MainActivity) : LinearLayout(game) {
             if (sim.allDrainsSatisfied) Pal.emerald400 else Pal.slate200
         )
 
+        val allLive = sim.totalPipeTiles == 0 || sim.pressurizedTileCount == sim.totalPipeTiles
+        row(
+            R.drawable.ic_gauge,
+            if (allLive) Pal.emerald400 else Pal.amber300,
+            a.getString(R.string.objective_conduits),
+            if (allLive) a.getString(R.string.state_all_live)
+            else a.getString(R.string.state_dead_fmt, sim.totalPipeTiles - sim.pressurizedTileCount),
+            if (allLive) Pal.emerald400 else Pal.amber300
+        )
+
         if (sim.turbinesTotal > 0) {
             row(
                 R.drawable.ic_wind,
@@ -1151,7 +1338,13 @@ class PlayScreen(val game: MainActivity) : LinearLayout(game) {
             )
         }
 
-        if (sim.acidSpills.isNotEmpty()) {
+        if (sim.corrodedCells.isNotEmpty()) {
+            row(
+                R.drawable.ic_flame, Pal.lime400,
+                a.getString(R.string.objective_corrosion),
+                a.getString(R.string.state_corroded_fmt, sim.corrodedCells.size), Pal.lime400
+            )
+        } else if (sim.acidSpills.isNotEmpty()) {
             row(
                 R.drawable.ic_flame, Pal.lime400,
                 a.getString(R.string.objective_acid),

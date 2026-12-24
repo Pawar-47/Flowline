@@ -495,10 +495,12 @@ object PipeLogic {
 
             val nTile = tiles[nr][nc]
             if (nTile.kind == PipeKind.ACID) {
+                // Titanium fittings are acid-proof: they shrug off the spray completely.
+                if (tiles[r][c].reinforced) return
                 val leak = LeakPoint(r, c, dir, f, intoAcid = true)
                 leaks.add(leak)
                 acidSpills.add(leak)
-                if (!tiles[r][c].reinforced) cells[r][c].corroding = true
+                cells[r][c].corroding = true
                 return
             }
             if (nTile.kind == PipeKind.EMPTY) {
@@ -524,11 +526,6 @@ object PipeLogic {
 
                 if (info.fluid == CellFluid.MIXED || info.ewFluid == CellFluid.MIXED) {
                     mixingCells.add(r to c)
-                }
-
-                if (tile.kind == PipeKind.TURBINE && hasMain) {
-                    info.isTurbinePowered = true
-                    turbinesPowered++
                 }
 
                 when (tile.kind) {
@@ -563,6 +560,54 @@ object PipeLogic {
             }
         }
 
+        // --- acid back-flood ---------------------------------------------------
+        // A steel fitting that sprays into a vat ruptures, and the acid eats
+        // backwards through every mated fitting it can reach. Corroded drains
+        // reject their fluid, corroded turbines seize, and titanium-reinforced
+        // tiles are immune and act as fire breaks.
+        val corroded = Array(rows) { BooleanArray(cols) }
+        val corrodedCells = mutableListOf<Pair<Int, Int>>()
+        if (acidSpills.isNotEmpty()) {
+            val cq = ArrayDeque<Pair<Int, Int>>()
+            for (lk in acidSpills) {
+                if (!corroded[lk.r][lk.c]) {
+                    corroded[lk.r][lk.c] = true
+                    cq.addLast(lk.r to lk.c)
+                }
+            }
+            while (cq.isNotEmpty()) {
+                val (r, c) = cq.removeFirst()
+                corrodedCells.add(r to c)
+                cells[r][c].corroded = true
+                val mask = getTileMask(tiles[r][c])
+                for (d in ALL_DIRS) {
+                    if ((mask and d) == 0) continue
+                    val (dr, dc) = delta(d)
+                    val nr = r + dr
+                    val nc = c + dc
+                    if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) continue
+                    val nt = tiles[nr][nc]
+                    if (nt.kind == PipeKind.EMPTY || nt.kind == PipeKind.ACID) continue
+                    if (nt.reinforced || corroded[nr][nc]) continue
+                    if ((getTileMask(nt) and opposite(d)) == 0) continue
+                    corroded[nr][nc] = true
+                    cq.addLast(nr to nc)
+                }
+            }
+        }
+
+        for (r in 0 until rows) {
+            for (c in 0 until cols) {
+                val tile = tiles[r][c]
+                if (tile.kind != PipeKind.TURBINE) continue
+                val info = cells[r][c]
+                if (info.fluid != CellFluid.NONE && !corroded[r][c]) {
+                    info.isTurbinePowered = true
+                    turbinesPowered++
+                }
+            }
+        }
+
         var activeDrains = 0
         var satisfiedDrains = 0
         drainStatus.forEach { ds ->
@@ -570,6 +615,8 @@ object PipeLogic {
             activeDrains++
             val tile = tiles[rows - 1][ds.col]
             val info = cells[rows - 1][ds.col]
+            val drainCorroded = corroded[rows - 1][ds.col]
+            if (drainCorroded) ds.corroded = true
             val mask = getTileMask(tile)
             val hasSouthPort = (mask and DIR_S) != 0
 
@@ -590,17 +637,21 @@ object PipeLogic {
             }
 
             if (incoming == fluidCell(ds.fluid)) {
-                ds.connected = true
-                satisfiedDrains++
-            } else if (incoming != CellFluid.NONE) {
+                if (!drainCorroded) {
+                    ds.connected = true
+                    satisfiedDrains++
+                }
+            } else if (incoming != CellFluid.NONE && !drainCorroded) {
                 ds.wrongFluid = true
             }
         }
 
         val allDrainsSatisfied = activeDrains > 0 && satisfiedDrains == activeDrains
         val allTurbinesSatisfied = turbinesPowered == turbinesTotal
-        val isWon = allDrainsSatisfied && allTurbinesSatisfied &&
-            leaks.isEmpty() && mixingCells.isEmpty()
+        // Every fitting must be pressurized: no dead pipe left off the network.
+        val allConduitsPressurized = totalPipeTiles == 0 || pressurizedTileCount == totalPipeTiles
+        val isWon = allDrainsSatisfied && allTurbinesSatisfied && allConduitsPressurized &&
+            leaks.isEmpty() && mixingCells.isEmpty() && corrodedCells.isEmpty()
 
         var pressure = 0.0
         if (totalPipeTiles > 0) {
@@ -608,8 +659,11 @@ object PipeLogic {
             val drainScore = if (activeDrains > 0) satisfiedDrains.toDouble() / activeDrains else 0.0
             val turbineScore = if (turbinesTotal > 0) turbinesPowered.toDouble() / turbinesTotal else 1.0
             pressure = coverage * 35 + drainScore * 45 + turbineScore * 20
-            if (acidSpills.isNotEmpty()) {
-                pressure = min(pressure, max(8.0, 65.0 - acidSpills.size * 16.0))
+            if (acidSpills.isNotEmpty() || corrodedCells.isNotEmpty()) {
+                pressure = min(
+                    pressure,
+                    max(8.0, 65.0 - acidSpills.size * 14.0 - corrodedCells.size * 3.0)
+                )
             } else if (leaks.isNotEmpty()) {
                 pressure = min(pressure, max(12.0, 82.0 - leaks.size * 10.0))
             }
@@ -632,7 +686,8 @@ object PipeLogic {
             allTurbinesSatisfied = allTurbinesSatisfied,
             isWon = isWon,
             pressurePercent = max(0.0, min(100.0, pressure)).roundToInt(),
-            maxDist = maxDist
+            maxDist = maxDist,
+            corrodedCells = corrodedCells
         )
     }
 
