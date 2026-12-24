@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Flowline</string>
+
+    <!-- Header -->
+    <string name="brand">Flowline</string>
+    <string name="nav_campaign">Campaign</string>
+    <string name="nav_levels">Levels</string>
+    <string name="nav_daily">Daily</string>
+    <string name="nav_endless">Endless</string>
+    <string name="nav_mechanics">Mechanics</string>
+    <string name="btn_play">Play</string>
+    <string name="btn_reset">Reset</string>
+
+    <!-- Title menu -->
+    <string name="title_rank_fmt">%1$s</string>
+    <string name="title_rank_line_fmt">%1$s · %2$d / %3$d Stars · 16 Chambers</string>
+    <string name="title_headline">Route the pressure. Beat the corrosion.</string>
+    <string name="title_body">OEM-grade hydraulic engineering with brushed titanium conduits, invertible baffle diverters, bubbling acid trenches, live fluid flow, and combo scoring.</string>
+    <string name="btn_start_campaign">Start Campaign</string>
+    <string name="btn_level06_tribute">Level 06 Tribute</string>
+    <string name="btn_acid_trench">Acid Trench</string>
+
+    <!-- Level select -->
+    <string name="levels_title">Chamber Index</string>
+    <string name="levels_stats_fmt">%1$s · %2$s XP · %3$d / %4$d Stars · %5$d / %6$d Medals</string>
+    <string name="btn_medals_fmt">Medals (%1$d/%2$d)</string>
+    <string name="btn_daily_done">Daily Done</string>
+    <string name="btn_daily_chamber">Daily Chamber</string>
+    <string name="difficulty_medium">Medium</string>
+    <string name="difficulty_hard">Hard</string>
+    <string name="difficulty_master">Master</string>
+    <string name="level_classic">Classic</string>
+    <string name="level_par_fmt">Par %1$d</string>
+    <string name="level_best_fmt">%1$d/%2$d</string>
+
+    <!-- Play screen -->
+    <string name="play_daily_challenge">Daily Challenge</string>
+    <string name="play_endless">Endless</string>
+    <string name="play_chamber_fmt">Chamber %1$s</string>
+    <string name="play_meta_fmt">%1$s · %2$d×%3$d · %4$s</string>
+    <string name="drains_fmt">%1$d/%2$d Drains</string>
+    <string name="drains_hull_fmt">%1$d/%2$d Drains · Hull %3$d%%</string>
+    <string name="drains_combo_fmt">%1$d/%2$d Drains · ×%3$d</string>
+    <string name="hull_bar_fmt">Hull %1$d%%</string>
+    <string name="combo_strip_fmt"> · ×%1$d</string>
+    <string name="moves_fmt">%1$d/%2$d</string>
+    <string name="score_fmt">Score %1$s</string>
+    <string name="chain_ready">Chain Ready</string>
+    <string name="chain_fmt">Flow Chain ×%1$d</string>
+    <string name="hull_integrity">Hull Integrity</string>
+    <string name="par_fmt">/%1$d par</string>
+    <string name="objective_drains">Drain valves</string>
+    <string name="objective_turbines">Turbines</string>
+    <string name="objective_leaks">Open leaks</string>
+    <string name="objective_acid">Acid reaction</string>
+    <string name="objective_mixing">Fluid mixing</string>
+    <string name="state_sealed">Sealed</string>
+    <string name="state_open">Open</string>
+    <string name="state_active">Active</string>
+    <string name="state_idle">Idle</string>
+    <string name="state_clear">Clear</string>
+    <string name="state_corroding_fmt">%1$d Corroding</string>
+    <string name="state_spraying_fmt">%1$d Spraying</string>
+    <string name="state_fault_fmt">%1$d Fault</string>
+    <string name="btn_rotate">Rotate</string>
+    <string name="btn_invert">Invert</string>
+    <string name="btn_undo">Undo</string>
+    <string name="btn_hint">Hint</string>
+    <string name="btn_levels">Levels</string>
+    <string name="btn_theme">Theme</string>
+    <string name="btn_audio">Audio</string>
+    <string name="valve_open">Main Valve: Open</string>
+    <string name="valve_closed">Main Valve: Closed — Release Flow</string>
+    <string name="surface_fmt">Surface: %1$s</string>
+    <string name="theme_vault">Marine Vault</string>
+    <string name="theme_blueprint">Blueprint</string>
+    <string name="theme_titanium">OEM Titanium</string>
+    <string name="sound">Sound</string>
+    <string name="muted">Muted</string>
+    <string name="haptics_fmt">Haptics: %1$s</string>
+    <string name="on">On</string>
+    <string name="off">Off</string>
+    <string name="chamber_index">Chamber index</string>
+    <string name="controls_hint">Right-click or Tab flips · Z undo · H hint · R reset</string>
+    <string name="hud_panel_title">Hardware panel</string>
+
+    <!-- Round summary -->
+    <string name="summary_sealed_fmt">Circuit Sealed · +%1$s XP</string>
+    <string name="label_moves">Moves</string>
+    <string name="label_par">Par</string>
+    <string name="label_time">Time</string>
+    <string name="medal_unlocked_fmt">Medal unlocked: %1$s</string>
+    <string name="btn_replay">Replay</string>
+    <string name="btn_next_level">Next Level</string>
+    <string name="btn_next_chamber">Next Chamber</string>
+    <string name="btn_all_levels">All Levels</string>
+
+    <!-- Hull breach -->
+    <string name="breach_tag">Hull Breach · Acid Corrosion</string>
+    <string name="breach_title">Chamber Compromised</string>
+    <string name="breach_body">Pressurized water sprayed into an exposed acid vat and corroded the manifold flange. Redirect flow away from acid trenches before releasing pressure.</string>
+    <string name="btn_retry_chamber">Retry Chamber</string>
+
+    <!-- Mechanics guide -->
+    <string name="guide_title">OEM Hardware &amp; Hazards</string>
+    <string name="guide_close">Close</string>
+    <string name="guide_invert_title">Invertible Pipes (Flipper &amp; Diverter)</string>
+    <string name="guide_invert_body">Chrome rail elbows flip diagonally and baffle diverters swap dual isolated curves (N↔E &amp; S↔W vs N↔W &amp; S↔E). Right-click, press Tab, or tap Invert.</string>
+    <string name="guide_acid_title">Corrosive Acid Vats</string>
+    <string name="guide_acid_body">No-placement hazard trenches. Leaking pressurized water into acid triggers sizzling corrosion that drains Hull Integrity to a breach!</string>
+    <string name="guide_titanium_title">Titanium Reinforced Pipes</string>
+    <string name="guide_titanium_body">Dark gunmetal armor plating protects joints positioned beside acid trenches from splash pitting.</string>
+    <string name="guide_turbine_title">Turbines &amp; Check Valves</string>
+    <string name="guide_turbine_body">Power every inline brass impeller. Blue check valves can also be inverted to reverse their permitted arrow direction.</string>
+    <string name="guide_anchor_title">Anchors, Bridges &amp; Coupled Gears</string>
+    <string name="guide_anchor_body">Iron anchors stay bolted. Overpass bridges isolate crossing fluids. Copper-geared twins turn together.</string>
+    <string name="guide_flow_title">Flow Chains &amp; Daily Mode</string>
+    <string name="guide_flow_body">Extending live flow without leaks builds a combo multiplier (up to ×8) for higher Engineer XP ranks.</string>
+
+    <!-- Medals -->
+    <string name="medals_title">Engineer Medals</string>
+    <string name="medals_stats_fmt">%1$s · %2$s / %3$s XP</string>
+    <string name="earned">Earned</string>
+    <string name="locked">Locked</string>
+    <string name="close_guide">Close guide</string>
+    <string name="close_medals">Close medals</string>
+    <string name="board_desc_fmt">Pipe puzzle board for %1$s, %2$d by %3$d grid</string>
+    <string name="pressure_desc_fmt">Hydraulic pressure %1$d percent</string>
+</resources>

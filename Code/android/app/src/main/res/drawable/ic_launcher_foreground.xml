@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Elbow pipe silhouette -->
+    <path
+        android:fillColor="#CBD5E1"
+        android:pathData="M42,22h24v28h20v24H42V22z" />
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M50,26h8v32h24v8H50V26z" />
+    <!-- Brass flanges -->
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M37,22h34v7H37z" />
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M79,45h7v34h-7z" />
+    <!-- Red handwheel accent -->
+    <path
+        android:fillColor="#EF4444"
+        android:pathData="M54,48a10,10 0 1,0 0,20a10,10 0 1,0 0,-20z" />
+    <path
+        android:fillColor="#FEF08A"
+        android:pathData="M54,54a4,4 0 1,0 0,8a4,4 0 1,0 0,-8z" />
+</vector>

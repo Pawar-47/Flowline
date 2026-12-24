@@ -1,0 +1,6 @@
+{
+  "name": "Flowline",
+  "description": "A tactile hydraulic pipe puzzle game with animated fluid physics, brass hardware textures, overpass bridges, dual fluids, turbines, and handcrafted levels.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
