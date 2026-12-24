@@ -57,7 +57,13 @@ class MainActivity : AppCompatActivity() {
     private var actionId = 0L
     private var lastTimerMs = 0L
     private var lastAcidTickMs = 0L
+    private var winRunnable: Runnable? = null
     private val handler = Handler(Looper.getMainLooper())
+
+    private fun cancelWinTimeout() {
+        winRunnable?.let { handler.removeCallbacks(it) }
+        winRunnable = null
+    }
 
     private val ticker = object : Runnable {
         override fun run() {
@@ -174,6 +180,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setLevelState(lvl: LevelBlueprint) {
+        cancelWinTimeout()
         level = lvl.cloneLevel()
         tiles = PipeLogic.cloneTiles(level.tiles)
         history.clear()
@@ -209,6 +216,7 @@ class MainActivity : AppCompatActivity() {
         loadLevel(Levels.generateProceduralLevel(difficulty, (Math.random() * 999999).toInt() + 1))
 
     fun goTitle() {
+        cancelWinTimeout()
         screen = GameScreen.TITLE_MENU
         playScreen = null
         summary = null
@@ -216,12 +224,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun goLevelSelect() {
+        cancelWinTimeout()
         screen = GameScreen.LEVEL_SELECT
         playScreen = null
         render()
     }
 
     fun resetLevel() {
+        cancelWinTimeout()
         tiles = PipeLogic.cloneTiles(level.tiles)
         history.clear()
         moves = 0
@@ -430,12 +440,15 @@ class MainActivity : AppCompatActivity() {
         save = next
         summary = SummaryData(stars, moves, level.parMoves, elapsedSec, scoreEarned, isNewBest, unlocked)
 
-        handler.postDelayed({
+        cancelWinTimeout()
+        val win = Runnable {
             if (screen == GameScreen.PLAYING) {
                 screen = GameScreen.ROUND_SUMMARY
                 render()
             }
-        }, 700L)
+        }
+        winRunnable = win
+        handler.postDelayed(win, 700L)
     }
 
     private fun tick() {
