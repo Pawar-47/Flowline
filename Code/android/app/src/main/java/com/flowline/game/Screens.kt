@@ -249,13 +249,8 @@ fun buildTitleScreen(a: MainActivity): View {
     root.addView(board, FrameLayout.LayoutParams(MATCH, MATCH))
 
     val narrow = Ui.widthDp(a) < 700
-    root.addView(GradientScrim(a, narrow), FrameLayout.LayoutParams(MATCH, MATCH))
-
-    val content = LinearLayout(a).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(d(a, 22f), d(a, 12f), d(a, 22f), d(a, 22f))
-    }
-    content.addView(View(a), LinearLayout.LayoutParams(MATCH, 0, 1f))
+    val landscape = a.resources.configuration.screenHeightDp < 520 && Ui.widthDp(a) >= 640
+    root.addView(GradientScrim(a, narrow && !landscape), FrameLayout.LayoutParams(MATCH, MATCH))
 
     val titleBlock = LinearLayout(a).apply {
         orientation = LinearLayout.VERTICAL
@@ -268,7 +263,7 @@ fun buildTitleScreen(a: MainActivity): View {
         }
     )
     titleBlock.addView(
-        Ui.text(a, a.getString(R.string.brand).uppercase(), 46f, Pal.gold, Fonts.display(a), bold = true).apply {
+        Ui.text(a, a.getString(R.string.brand).uppercase(), if (landscape) 34f else 46f, Pal.gold, Fonts.display(a), bold = true).apply {
             letterSpacing = 0.04f
             setPadding(0, d(a, 2f), 0, 0)
             gravity = if (narrow) Gravity.CENTER else Gravity.START
@@ -290,10 +285,12 @@ fun buildTitleScreen(a: MainActivity): View {
             gravity = if (narrow) Gravity.CENTER else Gravity.START
         }
     )
-    content.addView(titleBlock, LinearLayout.LayoutParams(MATCH, WRAP))
-    content.addView(View(a), LinearLayout.LayoutParams(MATCH, 0, 1f))
 
-    val menuW = d(a, min(Ui.widthDp(a) - 44f, 360f))
+    val menuW = if (landscape) {
+        d(a, min(Ui.widthDp(a) * 0.44f - 18f, 300f))
+    } else {
+        d(a, min(Ui.widthDp(a) - 44f, 360f))
+    }
     val menu = LinearLayout(a).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
@@ -350,9 +347,26 @@ fun buildTitleScreen(a: MainActivity): View {
     shortcut(R.drawable.ic_flame, a.getString(R.string.menu_acid), Pal.lime300) { a.startCampaign(10) }
     menu.addView(shortcuts, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = d(a, 6f) })
 
-    content.addView(menu, LinearLayout.LayoutParams(MATCH, WRAP))
-
-    root.addView(content, FrameLayout.LayoutParams(MATCH, MATCH))
+    if (landscape) {
+        val row = LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(d(a, 24f), d(a, 8f), d(a, 24f), d(a, 8f))
+        }
+        row.addView(titleBlock, LinearLayout.LayoutParams(0, WRAP, 1f))
+        row.addView(menu, LinearLayout.LayoutParams(menuW, WRAP).apply { marginStart = d(a, 20f) })
+        root.addView(row, FrameLayout.LayoutParams(MATCH, MATCH))
+    } else {
+        val content = LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(d(a, 22f), d(a, 12f), d(a, 22f), d(a, 22f))
+        }
+        content.addView(View(a), LinearLayout.LayoutParams(MATCH, 0, 1f))
+        content.addView(titleBlock, LinearLayout.LayoutParams(MATCH, WRAP))
+        content.addView(View(a), LinearLayout.LayoutParams(MATCH, 0, 1f))
+        content.addView(menu, LinearLayout.LayoutParams(MATCH, WRAP))
+        root.addView(content, FrameLayout.LayoutParams(MATCH, MATCH))
+    }
     Ui.animatePanelIn(menu)
     return root
 }
