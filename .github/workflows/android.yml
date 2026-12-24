@@ -27,7 +27,15 @@ jobs:
           gradle-version: '8.11.1'
 
       - name: Unit tests + debug APK
-        run: gradle testDebugUnitTest assembleDebug --no-daemon --stacktrace
+        run: |
+          set +e
+          gradle --no-daemon --console=plain testDebugUnitTest assembleDebug > /tmp/gradle.log 2>&1
+          code=$?
+          echo "=== compiler errors / warnings ==="
+          grep -nE "^e: |^w: |error:|> Task .* FAILED|FAILED|Tests? .*FAILED" /tmp/gradle.log | head -250
+          echo "=== tail ==="
+          tail -60 /tmp/gradle.log
+          exit $code
 
       - name: Upload APK
         if: always()
