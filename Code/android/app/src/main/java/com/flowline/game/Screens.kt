@@ -1094,7 +1094,10 @@ fun buildGuideOverlay(a: MainActivity): View {
     })
     card.addView(closeRow)
 
-    val scroll = ScrollView(a).apply { addView(card) }
+    val scroll = ScrollView(a).apply {
+        isClickable = true
+        addView(card)
+    }
     val screenWidthDp = Ui.widthDp(a)
     val widthPx = d(a, min(screenWidthDp - 32f, 620f))
     val heightPx = (a.resources.displayMetrics.heightPixels * 0.82f).toInt()
@@ -1143,7 +1146,10 @@ fun buildAwardsOverlay(a: MainActivity): View {
         card.addView(row)
     }
 
-    val scroll = ScrollView(a).apply { addView(card) }
+    val scroll = ScrollView(a).apply {
+        isClickable = true
+        addView(card)
+    }
     val screenWidthDp = Ui.widthDp(a)
     val widthPx = d(a, min(screenWidthDp - 32f, 520f))
     val heightPx = (a.resources.displayMetrics.heightPixels * 0.82f).toInt()

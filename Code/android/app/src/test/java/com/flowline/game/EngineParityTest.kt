@@ -242,6 +242,49 @@ class EngineParityTest {
     }
 
     @Test
+    fun rotatingASolvedTileBreaksTheSeal() {
+        val lvl = Levels.getCampaignLevel(1)
+        val solved = Levels.buildSolvedTilesFromLevel(lvl)
+        assertTrue(PipeLogic.simulate(lvl, solved, true).isWon)
+
+        val rotated = PipeLogic.cloneTiles(solved)
+        // (0,1) is the vertical source conduit; turning it horizontal disconnects the header
+        PipeLogic.applyTileRotation(rotated, 0, 1, 1)
+        val res = PipeLogic.simulate(lvl, rotated, true)
+        assertFalse(res.isWon)
+        assertTrue(res.pressurePercent < 100)
+    }
+
+    @Test
+    fun checkValveAdmitsFlowOnlyInItsArrowDirection() {
+        val straight = Tile(PipeKind.STRAIGHT, rot = 0, solvedRot = 0)
+        val checkUp = Tile(PipeKind.CHECK, rot = 0, solvedRot = 0)
+        val checkInverted = Tile(
+            PipeKind.CHECK, rot = 0, solvedRot = 0,
+            invertible = true, inverted = true, solvedInverted = false
+        )
+        val sources = listOf(ManifoldValve(0, FluidType.WATER))
+        val drains = listOf(ManifoldValve(0, FluidType.WATER))
+
+        val blocked = arrayOf(
+            arrayOf(straight.copyTile()),
+            arrayOf(checkUp.copyTile()),
+            arrayOf(straight.copyTile())
+        )
+        val resBlocked = PipeLogic.simulate(3, 1, sources, drains, blocked, true)
+        assertFalse(resBlocked.isWon)
+        assertTrue(resBlocked.cells[1][0].blockedBackflow)
+
+        val allowed = arrayOf(
+            arrayOf(straight.copyTile()),
+            arrayOf(checkInverted.copyTile()),
+            arrayOf(straight.copyTile())
+        )
+        val resAllowed = PipeLogic.simulate(3, 1, sources, drains, allowed, true)
+        assertTrue(resAllowed.isWon)
+    }
+
+    @Test
     fun tokenParserMatchesWebShorthand() {
         val straight = Levels.parseCellToken("V")
         assertEquals(PipeKind.STRAIGHT, straight.kind)
