@@ -698,7 +698,7 @@ class PlayScreen(val game: MainActivity) : LinearLayout(game) {
         orientation = if (wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
         background = Ui.gradientBg(
             game,
-            intArrayOf(0xFF12294A, 0xFF0A1A2E, 0xFF050D18),
+            intArrayOf(0xFF12294A.toInt(), 0xFF0A1A2E.toInt(), 0xFF050D18.toInt()),
             0f, horizontal = false
         )
 
@@ -915,7 +915,7 @@ class PlayScreen(val game: MainActivity) : LinearLayout(game) {
         val bay = FrameLayout(game).apply {
             background = Ui.gradientBg(
                 game,
-                intArrayOf(0xFF22496F, 0xFF122A47, 0xFF07111F),
+                intArrayOf(0xFF22496F.toInt(), 0xFF122A47.toInt(), 0xFF07111F.toInt()),
                 30f, Color.argb(135, 251, 191, 36), 1.8f, horizontal = false
             )
             setPadding(d(game, 5f), d(game, 5f), d(game, 5f), d(game, 5f))
@@ -970,7 +970,7 @@ class PlayScreen(val game: MainActivity) : LinearLayout(game) {
             setPadding(d(game, 7f), d(game, 10f), d(game, 7f), d(game, 10f))
             background = Ui.gradientBg(
                 game,
-                intArrayOf(0xFF1B3D63, 0xFF0E233C, 0xFF071322),
+                intArrayOf(0xFF1B3D63.toInt(), 0xFF0E233C.toInt(), 0xFF071322.toInt()),
                 32f, Color.argb(150, 125, 211, 252), 1.6f, horizontal = false
             )
             elevation = d(game, 14f).toFloat()

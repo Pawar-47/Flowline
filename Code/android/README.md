@@ -34,19 +34,27 @@ gradle testDebugUnitTest assembleDebug
   reference photo under `app/src/main/assets/reference/`.
 
 ## Game UI & progression
-- **Game HUD**: level-tag header with 48dp circular controls, live stat strip
-  (stars, moves/par, drains, hull meter, combo), thumb-zone dock with springy
-  pressed feedback and a slide-up hardware sheet holding the full rail
-  (pressure gauge, objectives, valve, tool mode, surface, sound, haptics).
+- **Mission console HUD**: level badge header with chamber tile + tier meta;
+  four goal cards (stars/chain, moves vs par, sealed drains, conduit coverage
+  or hull), plus a status alert ribbon for acid flood / unpressurized conduits.
+- **Control deck**: glowing gradient tray with raised amber/cyan tool core,
+  undo, hint, theme and hardware-panel buttons; machined bezel frames the board.
 - **Safe areas**: edge-to-edge layout with system-bar and cutout insets applied.
 - **Motion**: press/pop/shake animations respect the system reduce-motion setting.
+- **Acid back-flood**: spraying steel into acid ruptures the fitting and acid
+  eats backwards through every mated pipe — corroded drains reject fluid,
+  turbines seize, pressure collapses and hull drains faster. Titanium fittings
+  are acid-proof and act as fire breaks.
+- **Full-network pressure rule**: every conduit must be pressurized (no dead
+  pipe) in addition to sealed drains, powered turbines, no leaks or mixing.
 - **Endless ladder**: chambers 1–16 are the handcrafted campaign; 17 and up are
-  deterministic generated chambers that escalate through Hard, Master, Expert,
-  Insane and Nightmare tiers (dual fluids, acid, coupled gears, decoys, tight
-  par). Completing a chamber unlocks the next — indefinitely.
+  deterministic generated chambers that escalate quickly through Hard, Master,
+  Expert, Insane and Nightmare tiers (dual fluids, acid, coupled gears, decoys,
+  98% scramble, tight par). Completing a chamber unlocks the next — indefinitely.
 
 ## Tests
 `app/src/test/java/com/flowline/game/EngineParityTest.kt` checks that all 16 chambers are
 solvable, that solved states win with full pressure, the chamber mechanics, token parsing,
-coupled rotation, procedural generation, daily determinism, and that ladder chambers
-17–44 are deterministic, solvable and escalate by tier.
+coupled rotation, procedural generation, daily determinism, acid back-flood/titanium
+behavior, the no-dead-pipe rule, and that ladder chambers 17–44 are deterministic,
+solvable and escalate by tier.
