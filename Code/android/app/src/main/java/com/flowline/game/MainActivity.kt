@@ -164,6 +164,7 @@ class MainActivity : AppCompatActivity() {
             }
             GameScreen.PLAYING, GameScreen.ROUND_SUMMARY, GameScreen.GAME_OVER -> {
                 val ps = playScreen ?: PlayScreen(this).also { playScreen = it }
+                (ps.parent as? ViewGroup)?.removeView(ps)
                 holder.addView(ps, FrameLayout.LayoutParams(MATCH, MATCH))
             }
         }
