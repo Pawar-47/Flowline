@@ -856,15 +856,17 @@ class PlayScreen(val game: MainActivity) : LinearLayout(game) {
 
             val totalPipes = game.sim.totalPipeTiles
             val livePipes = game.sim.pressurizedTileCount
-            val allLive = totalPipes == 0 || livePipes == totalPipes
-            val flowPct = if (totalPipes > 0) livePipes * 100f / totalPipes else 100f
-            hudFlowValue.text = "${flowPct.toInt()}%"
+            val flowOn = game.flowEnabled
+            val allLive = !flowOn || totalPipes == 0 || livePipes == totalPipes
+            val flowPct = if (flowOn && totalPipes > 0) livePipes * 100f / totalPipes else 0f
+            hudFlowValue.text = if (flowOn) "${flowPct.toInt()}%" else "—"
             hudFlowBar.progress = flowPct
             hudFlowBar.fillColor = if (allLive) Pal.emerald400 else Pal.amber400
             hudFlowValue.setTextColor(if (allLive) Pal.sky200 else Pal.amber300)
 
             val corroded = game.sim.corrodedCells.size
             when {
+                !flowOn -> hudAlert.visibility = View.GONE
                 corroded > 0 -> {
                     hudAlert.visibility = View.VISIBLE
                     hudAlert.text = game.getString(R.string.alert_corrosion_fmt, corroded)
