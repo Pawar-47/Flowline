@@ -336,9 +336,10 @@ object Ui {
     fun shake(v: View) {
         val dx = dp(v.context, 6f).toFloat()
         v.animate().cancel()
+        v.translationX = 0f
         v.animate().translationX(0f).setDuration(280)
             .setInterpolator(DecelerateInterpolator())
-            .withStartAction { v.translationX(dx) }
+            .withStartAction { v.translationX = dx }
             .setUpdateListener { anim ->
                 val f = anim.animatedFraction
                 v.translationX = dx * (1f - f) * kotlin.math.cos(f * 18f)
