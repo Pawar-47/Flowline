@@ -27,7 +27,7 @@ class AudioSynth(private val context: Context) {
     var hapticsEnabled = true
 
     private val sampleRate = 22050
-    private val executor = Executors.newSingleThreadExecutor()
+    private val executor = Executors.newFixedThreadPool(4)
     private val noiseBuffer: FloatArray by lazy { buildNoise() }
     private val vibrator: Vibrator? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator

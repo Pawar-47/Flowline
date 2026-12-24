@@ -1056,7 +1056,7 @@ class BoardRenderer(private val textures: ProceduralTextures) {
             canvas.restore()
         }
 
-        if (isCoupled && tile.coupledGroup != null) {
+        if (tile.coupledGroup != null) {
             val gr = pipeR * 1.15f
             canvas.save()
             sp.shader = null

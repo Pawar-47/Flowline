@@ -660,8 +660,7 @@ class PlayScreen(val game: MainActivity) : LinearLayout(game) {
         })
 
         val register: (() -> Unit) -> Unit = { block ->
-            refreshers.add(block)
-            panelRefreshers.add(block)
+            if (embedded) panelRefreshers.add(block) else refreshers.add(block)
         }
 
         register {
@@ -836,6 +835,7 @@ class PlayScreen(val game: MainActivity) : LinearLayout(game) {
             game.resetKey
         )
         refreshers.forEach { it() }
+        panelRefreshers.forEach { it() }
     }
 
     fun openHudPanel() {
@@ -1097,7 +1097,8 @@ fun buildGuideOverlay(a: MainActivity): View {
     val scroll = ScrollView(a).apply { addView(card) }
     val screenWidthDp = Ui.widthDp(a)
     val widthPx = d(a, min(screenWidthDp - 32f, 620f))
-    overlay.addView(scroll, FrameLayout.LayoutParams(widthPx, WRAP).apply { gravity = Gravity.CENTER })
+    val heightPx = (a.resources.displayMetrics.heightPixels * 0.82f).toInt()
+    overlay.addView(scroll, FrameLayout.LayoutParams(widthPx, heightPx).apply { gravity = Gravity.CENTER })
     a.overlayHost.addView(overlay, FrameLayout.LayoutParams(MATCH, MATCH))
     Ui.animatePanelIn(scroll)
     return overlay
@@ -1145,7 +1146,8 @@ fun buildAwardsOverlay(a: MainActivity): View {
     val scroll = ScrollView(a).apply { addView(card) }
     val screenWidthDp = Ui.widthDp(a)
     val widthPx = d(a, min(screenWidthDp - 32f, 520f))
-    overlay.addView(scroll, FrameLayout.LayoutParams(widthPx, WRAP).apply { gravity = Gravity.CENTER })
+    val heightPx = (a.resources.displayMetrics.heightPixels * 0.82f).toInt()
+    overlay.addView(scroll, FrameLayout.LayoutParams(widthPx, heightPx).apply { gravity = Gravity.CENTER })
     a.overlayHost.addView(overlay, FrameLayout.LayoutParams(MATCH, MATCH))
     Ui.animatePanelIn(scroll)
     return overlay
