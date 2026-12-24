@@ -44,7 +44,7 @@ object Storage {
                     )
                 }
             }
-            save.highestUnlocked = 16
+            save.highestUnlocked = 1
             save.endlessCleared = parsed.optInt("endlessCleared", 0)
             save.totalScore = parsed.optInt("totalScore", 0)
             save.dailyCompletedKey = parsed.optString("dailyCompletedKey", "").ifEmpty { null }
@@ -53,6 +53,14 @@ object Storage {
                 for (i in 0 until achievements.length()) {
                     save.achievements.add(achievements.optString(i))
                 }
+            }
+            // v3+: sequential unlock frontier is stored; older saves rebuild it from records
+            val version = parsed.optInt("v", 2)
+            val clearedFrontier = (save.completed.keys.maxOrNull() ?: 0) + 1
+            save.highestUnlocked = if (version >= 3) {
+                maxOf(1, parsed.optInt("highestUnlocked", clearedFrontier), clearedFrontier)
+            } else {
+                maxOf(1, clearedFrontier)
             }
             save.muted = parsed.optBoolean("muted", false)
             save.haptics = parsed.optBoolean("haptics", true)
@@ -81,7 +89,8 @@ object Storage {
                 completed.put(id.toString(), o)
             }
             json.put("completed", completed)
-            json.put("highestUnlocked", 16)
+            json.put("v", 3)
+            json.put("highestUnlocked", data.highestUnlocked)
             json.put("endlessCleared", data.endlessCleared)
             json.put("totalScore", data.totalScore)
             if (data.dailyCompletedKey != null) json.put("dailyCompletedKey", data.dailyCompletedKey)
@@ -161,6 +170,8 @@ object Storage {
                     bestScore = maxOf(prev.bestScore, params.scoreEarned)
                 )
             }
+            // Sequential progression: sealing a chamber unlocks the next one (forever).
+            next.highestUnlocked = maxOf(next.highestUnlocked, params.levelId + 1)
         }
 
         val newlyUnlocked = mutableListOf<AchievementDef>()

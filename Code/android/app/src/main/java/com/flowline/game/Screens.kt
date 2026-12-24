@@ -1,16 +1,18 @@
 package com.flowline.game
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
-import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -22,26 +24,59 @@ private val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
 
 private fun d(a: Context, v: Float): Int = Ui.dp(a, v)
 
-/** Horizontal gradient scrim used behind the title copy (from-[#071221]/92 via/78 to/50). */
-class GradientScrim(ctx: Context) : View(ctx) {
+private fun num(id: Int): String = String.format(java.util.Locale.US, "%02d", id)
+
+private fun levelTag(a: MainActivity): String = when {
+    a.level.isDaily -> a.getString(R.string.tag_daily)
+    a.level.isProcedural -> a.getString(R.string.tag_endless)
+    else -> a.getString(R.string.tag_chamber_fmt, a.level.code)
+}
+
+private fun tierColor(difficulty: String): Int = when (difficulty) {
+    "Easy" -> Pal.emerald400
+    "Medium" -> Pal.amber300
+    "Hard" -> Pal.lime400
+    "Master" -> Pal.sky400
+    "Expert" -> Pal.fuchsia400
+    "Insane" -> Pal.rose400
+    "Nightmare" -> Pal.rose500
+    else -> Pal.amber300
+}
+
+// ---------------------------------------------------------------------------- chrome
+
+/** Vertical/horizontal scrim behind menu copy. */
+class GradientScrim(ctx: Context, private val vertical: Boolean = false) : View(ctx) {
     private val paint = Paint()
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        paint.shader = LinearGradient(
-            0f, 0f, width.toFloat(), 0f,
-            intArrayOf(
-                Color.argb(235, 7, 18, 33),
-                Color.argb(199, 7, 18, 33),
-                Color.argb(128, 7, 18, 33)
-            ),
-            floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP
-        )
+        if (vertical) {
+            paint.shader = LinearGradient(
+                0f, 0f, 0f, height.toFloat(),
+                intArrayOf(
+                    Color.argb(232, 5, 13, 24),
+                    Color.argb(96, 5, 13, 24),
+                    Color.argb(246, 5, 13, 24)
+                ),
+                floatArrayOf(0f, 0.42f, 1f), Shader.TileMode.CLAMP
+            )
+        } else {
+            paint.shader = LinearGradient(
+                0f, 0f, width.toFloat(), 0f,
+                intArrayOf(
+                    Color.argb(242, 5, 13, 24),
+                    Color.argb(208, 5, 13, 24),
+                    Color.argb(140, 5, 13, 24)
+                ),
+                floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP
+            )
+        }
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
     }
 }
 
-/** Small rounded meter used for hull integrity. */
+/** Rounded meter used for hull integrity. */
 class BarView(ctx: Context) : View(ctx) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     var progress = 100f
@@ -60,71 +95,137 @@ class BarView(ctx: Context) : View(ctx) {
     }
 }
 
+private fun card(a: MainActivity, fill: Int = Pal.glass, radius: Float = 18f): LinearLayout =
+    LinearLayout(a).apply {
+        orientation = LinearLayout.VERTICAL
+        background = Ui.roundedBg(a, fill, radius, Color.argb(64, 148, 163, 184), 1f)
+        setPadding(d(a, 13f), d(a, 12f), d(a, 13f), d(a, 12f))
+    }
+
+private fun sectionLabel(a: MainActivity, text: String): TextView =
+    Ui.text(a, text.uppercase(), 10f, Pal.amber300, Fonts.mono(a), bold = true).apply {
+        letterSpacing = 0.2f
+        setPadding(0, d(a, 4f), 0, 0)
+    }
+
+private fun infoChip(a: MainActivity, label: String, iconRes: Int? = null, tint: Int = Pal.slate200): LinearLayout {
+    val row = LinearLayout(a).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER
+        setPadding(d(a, 11f), d(a, 7f), d(a, 11f), d(a, 7f))
+        background = Ui.roundedBg(a, Color.argb(200, 15, 32, 54), 18f, Color.argb(76, 148, 163, 184), 1f)
+    }
+    if (iconRes != null) {
+        row.addView(Ui.icon(a, iconRes, 13f, tint))
+        row.addView(Ui.spacer(a, 6, 0))
+    }
+    row.addView(Ui.text(a, label, 11f, Pal.slate100, Fonts.mono(a), bold = true))
+    return row
+}
+
+private fun brandMark(a: MainActivity): View {
+    val row = LinearLayout(a).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(d(a, 4f), 0, d(a, 4f), 0)
+    }
+    row.addView(Ui.icon(a, R.drawable.ic_droplets, 20f, Pal.amber400))
+    row.addView(Ui.spacer(a, 7, 0))
+    row.addView(Ui.text(a, a.getString(R.string.brand).uppercase(), 20f, Pal.gold, Fonts.display(a), bold = true).apply {
+        letterSpacing = 0.12f
+    })
+    return row
+}
+
 // ---------------------------------------------------------------------------- header
 
 fun buildHeader(a: MainActivity): View {
-    val wrap = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
-    val header = LinearLayout(a).apply {
+    val wrap = LinearLayout(a).apply {
+        orientation = LinearLayout.VERTICAL
+        setBackgroundColor(Pal.bgDeep)
+    }
+    val row = LinearLayout(a).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        setPadding(d(a, 16f), d(a, 8f), d(a, 16f), d(a, 8f))
-        setBackgroundColor(Pal.topBar)
-        minimumHeight = d(a, 52f)
+        setPadding(d(a, 10f), d(a, 6f), d(a, 10f), d(a, 6f))
+        minimumHeight = d(a, 58f)
     }
-    val brand = Ui.text(a, a.getString(R.string.brand), 20f, Pal.slate100, Fonts.display(a), bold = true).apply {
-        isClickable = true
-        setOnClickListener { a.goTitle() }
-    }
-    header.addView(brand)
+    val wide = Ui.widthDp(a) >= 1024
 
-    if (Ui.widthDp(a) >= 768) {
-        val nav = Ui.hRow(a)
-        nav.setPadding(d(a, 28f), 0, 0, 0)
-        fun navItem(label: String, active: Boolean = false, onClick: () -> Unit) {
-            val v = Ui.text(a, label, 13f, if (active) Pal.slate100 else Pal.slate400, Fonts.sans(a)).apply {
-                setPadding(d(a, 12f), d(a, 6f), d(a, 12f), d(a, 6f))
-                if (active) paintFlags = paintFlags or Paint.UNDERLINE_TEXT_FLAG
-                isClickable = true
-                setOnClickListener { onClick() }
+    when (a.screen) {
+        GameScreen.TITLE_MENU -> {
+            row.addView(brandMark(a), LinearLayout.LayoutParams(0, WRAP, 1f))
+            row.addView(
+                Ui.circleButton(
+                    a,
+                    if (a.save.muted) R.drawable.ic_volume_x else R.drawable.ic_volume_2,
+                    44f, Pal.glass,
+                    if (a.save.muted) Pal.slate500 else Pal.slate200,
+                    stroke = Color.argb(80, 148, 163, 184)
+                ) { a.toggleMute() }
+            )
+        }
+
+        GameScreen.LEVEL_SELECT -> {
+            row.addView(
+                Ui.circleButton(a, R.drawable.ic_chevron_left, 44f, Pal.glass, Pal.slate100, stroke = Color.argb(80, 148, 163, 184)) {
+                    a.goTitle()
+                }.apply { contentDescription = a.getString(R.string.back_desc) }
+            )
+            row.addView(
+                Ui.text(a, a.getString(R.string.levels_title).uppercase(), 17f, Pal.slate50, Fonts.display(a), bold = true).apply {
+                    letterSpacing = 0.08f
+                    gravity = Gravity.CENTER
+                },
+                LinearLayout.LayoutParams(0, WRAP, 1f)
+            )
+            row.addView(
+                Ui.circleButton(a, R.drawable.ic_award, 44f, Pal.glass, Pal.amber300, stroke = Color.argb(110, 245, 158, 11)) {
+                    a.showAwards = true
+                    a.renderOverlays()
+                }.apply { contentDescription = a.getString(R.string.medals_desc) }
+            )
+        }
+
+        else -> {
+            row.addView(
+                Ui.circleButton(a, R.drawable.ic_book_open, 44f, Pal.glass, Pal.slate100, stroke = Color.argb(80, 148, 163, 184)) {
+                    a.goLevelSelect()
+                }.apply { contentDescription = a.getString(R.string.levels_desc) }
+            )
+            if (wide) {
+                row.addView(View(a), LinearLayout.LayoutParams(0, 1, 1f))
+                row.addView(brandMark(a))
+                row.addView(View(a), LinearLayout.LayoutParams(0, 1, 1f))
+            } else {
+                val col = LinearLayout(a).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                }
+                col.addView(Ui.text(a, levelTag(a), 9f, Pal.amber300, Fonts.mono(a), bold = true).apply {
+                    letterSpacing = 0.16f
+                    gravity = Gravity.CENTER
+                })
+                col.addView(Ui.text(a, a.level.name, 16f, Pal.slate50, Fonts.display(a), bold = true).apply {
+                    gravity = Gravity.CENTER
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                })
+                row.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
             }
-            nav.addView(v)
+            row.addView(
+                Ui.circleButton(a, R.drawable.ic_refresh_cw, 44f, Color.argb(52, 245, 158, 11), Pal.amber300, stroke = Pal.amber500) {
+                    a.resetLevel()
+                }.apply { contentDescription = a.getString(R.string.reset_desc) }
+            )
         }
-        navItem(
-            a.getString(R.string.nav_campaign),
-            active = a.screen == GameScreen.PLAYING && !a.level.isProcedural
-        ) {
-            a.startCampaign(if (a.screen == GameScreen.PLAYING && !a.level.isProcedural) a.level.id else 1)
-        }
-        navItem(a.getString(R.string.nav_levels), active = a.screen == GameScreen.LEVEL_SELECT) { a.goLevelSelect() }
-        navItem(a.getString(R.string.nav_daily), active = a.screen == GameScreen.PLAYING && a.level.isDaily) { a.startDaily() }
-        navItem(
-            a.getString(R.string.nav_endless),
-            active = a.screen == GameScreen.PLAYING && a.level.isProcedural && !a.level.isDaily
-        ) { a.startEndless("Master") }
-        navItem(a.getString(R.string.nav_mechanics)) { a.showGuide = true; a.renderOverlays() }
-        header.addView(nav)
     }
 
-    header.addView(View(a), LinearLayout.LayoutParams(0, 1, 1f))
-
-    val showingPlay = a.screen == GameScreen.PLAYING || a.screen == GameScreen.GAME_OVER
-    if (showingPlay) {
-        header.addView(
-            Ui.button(
-                a, a.getString(R.string.btn_reset), Pal.amber500, Pal.slate950,
-                R.drawable.ic_rotate_ccw, sizeSp = 12f, padH = 14f, padV = 9f
-            ) { a.resetLevel() }
-        )
-    } else {
-        header.addView(
-            Ui.button(
-                a, a.getString(R.string.btn_play), Pal.amber500, Pal.slate950,
-                R.drawable.ic_play_filled, sizeSp = 12f, padH = 14f, padV = 9f
-            ) { a.startCampaign(6) }
-        )
-    }
-    wrap.addView(header, LinearLayout.LayoutParams(MATCH, WRAP))
-    wrap.addView(View(a).apply { setBackgroundColor(Color.argb(230, 30, 41, 59)) }, LinearLayout.LayoutParams(MATCH, d(a, 1f)))
+    wrap.addView(row, LinearLayout.LayoutParams(MATCH, WRAP))
+    wrap.addView(
+        View(a).apply { setBackgroundColor(Color.argb(130, 45, 61, 82)) },
+        LinearLayout.LayoutParams(MATCH, d(a, 1f))
+    )
     return wrap
 }
 
@@ -132,86 +233,121 @@ fun buildHeader(a: MainActivity): View {
 
 fun buildTitleScreen(a: MainActivity): View {
     val root = FrameLayout(a)
+
     val showcase = Levels.getCampaignLevel(16)
     val solved = Levels.buildSolvedTilesFromLevel(showcase)
     val sim = PipeLogic.simulate(showcase, solved, true)
-
     val board = BoardView(a)
     board.audio = a.audio
     board.bind(showcase, solved, sim, null, a.save.theme, ToolMode.ROTATE, false, "title-showcase-v2")
-    root.addView(board, FrameLayout.LayoutParams(MATCH, MATCH).apply {
-        setMargins(d(a, 12f), d(a, 12f), d(a, 12f), d(a, 12f))
-    })
+    root.addView(board, FrameLayout.LayoutParams(MATCH, MATCH))
 
-    root.addView(GradientScrim(a), FrameLayout.LayoutParams(MATCH, MATCH))
+    val narrow = Ui.widthDp(a) < 700
+    root.addView(GradientScrim(a, narrow), FrameLayout.LayoutParams(MATCH, MATCH))
 
     val content = LinearLayout(a).apply {
         orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER_VERTICAL
-        setPadding(d(a, 24f), 0, d(a, 24f), 0)
+        setPadding(d(a, 22f), d(a, 12f), d(a, 22f), d(a, 22f))
+    }
+    content.addView(View(a), LinearLayout.LayoutParams(MATCH, 0, 1f))
+
+    val titleBlock = LinearLayout(a).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = if (narrow) Gravity.CENTER_HORIZONTAL else Gravity.START
+    }
+    titleBlock.addView(
+        Ui.text(a, a.getString(R.string.title_tagline), 10f, Pal.amber300, Fonts.mono(a), bold = true).apply {
+            letterSpacing = 0.28f
+            gravity = if (narrow) Gravity.CENTER else Gravity.START
+        }
+    )
+    titleBlock.addView(
+        Ui.text(a, a.getString(R.string.brand).uppercase(), 46f, Pal.gold, Fonts.display(a), bold = true).apply {
+            letterSpacing = 0.04f
+            setPadding(0, d(a, 2f), 0, 0)
+            gravity = if (narrow) Gravity.CENTER else Gravity.START
+            setShadowLayer(18f, 0f, 4f, Color.argb(150, 245, 158, 11))
+        }
+    )
+    titleBlock.addView(
+        Ui.text(a, a.getString(R.string.title_headline), 17f, Pal.slate100, Fonts.display(a), bold = true).apply {
+            setPadding(0, d(a, 10f), 0, 0)
+            maxWidth = d(a, 420f)
+            gravity = if (narrow) Gravity.CENTER else Gravity.START
+        }
+    )
+    titleBlock.addView(
+        Ui.text(a, a.getString(R.string.title_body), 12f, Pal.slate300, Fonts.sans(a)).apply {
+            setLineSpacing(d(a, 3f).toFloat(), 1.1f)
+            setPadding(0, d(a, 7f), 0, 0)
+            maxWidth = d(a, 420f)
+            gravity = if (narrow) Gravity.CENTER else Gravity.START
+        }
+    )
+    content.addView(titleBlock, LinearLayout.LayoutParams(MATCH, WRAP))
+    content.addView(View(a), LinearLayout.LayoutParams(MATCH, 0, 1f))
+
+    val menuW = d(a, min(Ui.widthDp(a) - 44f, 360f))
+    val menu = LinearLayout(a).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER_HORIZONTAL
     }
 
-    val rankLine = Ui.text(
+    val stats = infoChip(
         a,
         a.getString(
-            R.string.title_rank_line_fmt,
+            R.string.title_rank_stars_fmt,
             a.rank().title,
             a.totalCampaignStars(),
-            Levels.CAMPAIGN_LEVELS.size * 3
+            a.save.completed.size
         ),
-        12f, Pal.amber300, Fonts.sans(a)
+        R.drawable.ic_award,
+        Pal.amber300
     )
-    content.addView(rankLine)
+    menu.addView(stats)
 
-    val headline = Ui.text(a, a.getString(R.string.title_headline), 34f, Pal.slate50, Fonts.display(a), true).apply {
-        setLineSpacing(0f, 1.02f)
-        setPadding(0, d(a, 12f), 0, 0)
-        maxWidth = d(a, 420f)
+    val nextId = maxOf(1, a.save.highestUnlocked)
+    val fresh = a.save.completed.isEmpty() && nextId == 1
+    val ctaLabel = a.getString(
+        if (fresh) R.string.title_start_fmt else R.string.title_continue_fmt,
+        num(nextId)
+    )
+    menu.addView(
+        Ui.primaryButton(a, ctaLabel, R.drawable.ic_play_filled) { a.startCampaign(nextId) },
+        LinearLayout.LayoutParams(menuW, WRAP).apply { topMargin = d(a, 14f) }
+    )
+    menu.addView(
+        Ui.secondaryButton(a, a.getString(R.string.btn_chamber_index), R.drawable.ic_book_open) { a.goLevelSelect() },
+        LinearLayout.LayoutParams(menuW, WRAP).apply { topMargin = d(a, 10f) }
+    )
+
+    val shortcuts = Ui.hRow(a)
+    shortcuts.gravity = Gravity.CENTER
+
+    fun shortcut(iconRes: Int, label: String, tint: Int, onClick: () -> Unit) {
+        val col = LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(d(a, 8f), d(a, 6f), d(a, 8f), d(a, 4f))
+        }
+        col.addView(Ui.circleButton(a, iconRes, 50f, Pal.glass2, tint, stroke = Color.argb(80, 148, 163, 184)) { onClick() })
+        col.addView(Ui.text(a, label, 9f, Pal.slate300, Fonts.sans(a), bold = true).apply {
+            letterSpacing = 0.08f
+            gravity = Gravity.CENTER
+            setPadding(0, d(a, 4f), 0, 0)
+        })
+        shortcuts.addView(col)
     }
-    content.addView(headline)
 
-    val body = Ui.text(a, a.getString(R.string.title_body), 14f, Pal.slate300, Fonts.sans(a)).apply {
-        setLineSpacing(d(a, 4f).toFloat(), 1.1f)
-        setPadding(0, d(a, 16f), 0, 0)
-        maxWidth = d(a, 380f)
-    }
-    content.addView(body)
+    shortcut(R.drawable.ic_calendar, a.getString(R.string.menu_daily), Pal.sky300) { a.startDaily() }
+    shortcut(R.drawable.ic_award, a.getString(R.string.menu_tribute), Pal.amber300) { a.startCampaign(6) }
+    shortcut(R.drawable.ic_flame, a.getString(R.string.menu_acid), Pal.lime300) { a.startCampaign(10) }
+    menu.addView(shortcuts, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = d(a, 6f) })
 
-    val gap = View(a).apply { layoutParams = LinearLayout.LayoutParams(MATCH, d(a, 28f)) }
-    content.addView(gap)
-
-    val row1 = Ui.hRow(a)
-    row1.addView(
-        Ui.button(a, a.getString(R.string.btn_start_campaign), Pal.amber500, Pal.slate950, R.drawable.ic_play_filled, sizeSp = 14f, padH = 20f, padV = 12f) {
-            a.startCampaign(1)
-        }
-    )
-    row1.addView(Ui.spacer(a, 12, 0))
-    row1.addView(
-        Ui.button(a, a.getString(R.string.btn_level06_tribute), Color.argb(191, 15, 23, 42), Pal.slate100, stroke = Color.argb(178, 100, 116, 139), sizeSp = 13f, padH = 16f, padV = 11f) {
-            a.startCampaign(6)
-        }
-    )
-    content.addView(row1)
-
-    val row2 = Ui.hRow(a)
-    row2.setPadding(0, d(a, 10f), 0, 0)
-    row2.addView(
-        Ui.button(
-            a, a.getString(R.string.btn_acid_trench), Color.argb(102, 26, 46, 5), Pal.lime300,
-            R.drawable.ic_arrow_right, stroke = Color.argb(128, 163, 230, 53), sizeSp = 13f, padH = 16f, padV = 11f
-        ) { a.startCampaign(10) }
-    )
-    row2.addView(Ui.spacer(a, 12, 0))
-    row2.addView(
-        Ui.button(a, a.getString(R.string.nav_daily), Color.TRANSPARENT, Pal.slate300, R.drawable.ic_calendar, sizeSp = 13f, padH = 12f, padV = 11f) {
-            a.startDaily()
-        }
-    )
-    content.addView(row2)
+    content.addView(menu, LinearLayout.LayoutParams(MATCH, WRAP))
 
     root.addView(content, FrameLayout.LayoutParams(MATCH, MATCH))
-    Ui.animatePanelIn(content)
+    Ui.animatePanelIn(menu)
     return root
 }
 
@@ -219,163 +355,240 @@ fun buildTitleScreen(a: MainActivity): View {
 
 fun buildLevelSelect(a: MainActivity): View {
     val scroll = ScrollView(a)
-    scroll.setBackgroundColor(Pal.bg)
+    scroll.setBackgroundColor(Pal.bgDeep)
     scroll.isFillViewport = true
 
     val content = LinearLayout(a).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(d(a, 16f), d(a, 20f), d(a, 16f), d(a, 32f))
+        setPadding(d(a, 14f), d(a, 8f), d(a, 14f), d(a, 36f))
     }
 
-    content.addView(Ui.text(a, a.getString(R.string.levels_title), 28f, Pal.slate50, Fonts.display(a), true))
-    content.addView(
-        Ui.text(
-            a,
-            a.getString(
-                R.string.levels_stats_fmt,
-                a.rank().title,
-                Ui.fmtXp(a.save.totalScore),
-                a.totalCampaignStars(),
-                Levels.CAMPAIGN_LEVELS.size * 3,
-                a.save.achievements.size,
-                Storage.ACHIEVEMENTS.size
-            ),
-            12f, Pal.slate400, Fonts.sans(a)
-        ).apply { setPadding(0, d(a, 4f), 0, d(a, 12f)) }
-    )
+    val totalStars = a.totalCampaignStars()
+    val maxStars = Levels.CAMPAIGN_LEVELS.size * 3
 
-    // action chips
-    val chips = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
-    val chipRow1 = Ui.hRow(a)
-    chipRow1.addView(
+    val progress = card(a, Pal.glass, 20f)
+    val progTop = Ui.hRow(a)
+    progTop.addView(
+        Ui.text(a, a.getString(R.string.section_campaign) + " PROGRESS", 10f, Pal.amber300, Fonts.mono(a), bold = true).apply {
+            letterSpacing = 0.18f
+        },
+        LinearLayout.LayoutParams(0, WRAP, 1f)
+    )
+    progTop.addView(Ui.text(a, "★ $totalStars / $maxStars", 12f, Pal.amber300, Fonts.mono(a), bold = true))
+    progress.addView(progTop)
+    val progressBar = BarView(a)
+    progressBar.progress = (totalStars.toFloat() / maxStars * 100f).coerceIn(0f, 100f)
+    progressBar.fillColor = Pal.amber400
+    progress.addView(progressBar, LinearLayout.LayoutParams(MATCH, d(a, 8f)).apply { topMargin = d(a, 9f) })
+
+    val progBottom = Ui.hRow(a)
+    progBottom.setPadding(0, d(a, 10f), 0, 0)
+    progBottom.addView(infoChip(a, a.getString(R.string.level_xp_fmt, Ui.fmtXp(a.save.totalScore)), null, Pal.slate200))
+    progBottom.addView(Ui.spacer(a, 8, 0))
+    progBottom.addView(infoChip(a, a.getString(R.string.level_cleared_fmt, a.save.completed.size), R.drawable.ic_check_circle_2, Pal.emerald400))
+    progBottom.addView(Ui.spacer(a, 8, 0))
+    progBottom.addView(
+        infoChip(
+            a, "${a.save.achievements.size}/${Storage.ACHIEVEMENTS.size}",
+            R.drawable.ic_award, Pal.amber300
+        )
+    )
+    progress.addView(progBottom)
+    content.addView(progress, LinearLayout.LayoutParams(MATCH, WRAP))
+
+    val actions = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
+    val actionRow1 = Ui.hRow(a)
+    actionRow1.setPadding(0, d(a, 10f), 0, 0)
+    actionRow1.addView(
         Ui.chip(
             a,
             a.getString(R.string.btn_medals_fmt, a.save.achievements.size, Storage.ACHIEVEMENTS.size),
-            Color.argb(115, 245, 158, 11), Color.argb(77, 69, 26, 3), Pal.amber200, R.drawable.ic_award
-        ) { a.showAwards = true; a.renderOverlays() }
+            Color.argb(110, 245, 158, 11), Color.argb(56, 245, 158, 11), Pal.amber200, R.drawable.ic_award
+        ) {
+            a.showAwards = true
+            a.renderOverlays()
+        }
     )
-    chipRow1.addView(Ui.spacer(a, 8, 0))
-    chipRow1.addView(
+    actionRow1.addView(Ui.spacer(a, 8, 0))
+    actionRow1.addView(
         Ui.chip(
             a,
             a.getString(if (a.save.dailyCompletedKey == a.todayKey) R.string.btn_daily_done else R.string.btn_daily_chamber),
-            Pal.slate700, Pal.slate900, Pal.slate200, R.drawable.ic_calendar
+            Color.argb(90, 148, 163, 184), Pal.glass2, Pal.slate200, R.drawable.ic_calendar
         ) { a.startDaily() }
     )
-    chips.addView(chipRow1)
+    actions.addView(actionRow1)
 
-    val chipRow2 = Ui.hRow(a)
-    chipRow2.setPadding(0, d(a, 8f), 0, 0)
+    val actionRow2 = Ui.hRow(a)
+    actionRow2.setPadding(0, d(a, 8f), 0, 0)
     for (diff in listOf("Medium", "Hard", "Master")) {
-        if (diff != "Medium") chipRow2.addView(Ui.spacer(a, 8, 0))
-        chipRow2.addView(
-            Ui.chip(a, diff, Pal.slate700, Pal.slate900, Pal.slate200, R.drawable.ic_shuffle) { a.startEndless(diff) }
+        if (diff != "Medium") actionRow2.addView(Ui.spacer(a, 8, 0))
+        actionRow2.addView(
+            Ui.chip(a, diff, Color.argb(90, 148, 163, 184), Pal.glass2, Pal.slate200, R.drawable.ic_shuffle) {
+                a.startEndless(diff)
+            }
         )
     }
-    chips.addView(chipRow2)
-    content.addView(chips)
-    content.addView(Ui.divider(a, Pal.slate800).apply { setPadding(0, d(a, 14f), 0, 0) })
+    actions.addView(actionRow2)
+    content.addView(actions)
 
     val columns = when {
-        Ui.widthDp(a) >= 900 -> 4
-        Ui.widthDp(a) >= 600 -> 3
-        else -> 2
+        Ui.widthDp(a) >= 900 -> 6
+        Ui.widthDp(a) >= 600 -> 4
+        else -> 3
     }
 
-    val cardsWrap = LinearLayout(a).apply {
-        orientation = LinearLayout.VERTICAL
+    content.addView(sectionLabel(a, a.getString(R.string.section_campaign)).apply {
         setPadding(0, d(a, 16f), 0, 0)
-    }
+    })
+    content.addView(tileGrid(a, (1..Levels.CAMPAIGN_LEVELS.size).toList(), columns))
 
-    val levels = Levels.CAMPAIGN_LEVELS
-    var index = 0
-    while (index < levels.size) {
-        val row = Ui.hRow(a).apply { gravity = Gravity.TOP }
-        for (col in 0 until columns) {
-            if (index >= levels.size) break
-            val lvl = levels[index]
-            val card = buildLevelCard(a, lvl)
-            val lp = LinearLayout.LayoutParams(0, WRAP, 1f)
-            val m = d(a, 5f)
-            lp.setMargins(m, m, m, m)
-            row.addView(card, lp)
-            index++
-        }
-        cardsWrap.addView(row)
+    val highest = a.save.highestUnlocked
+    val ladderIds = if (highest <= Levels.CAMPAIGN_LEVELS.size) {
+        listOf(Levels.CAMPAIGN_LEVELS.size + 1)
+    } else {
+        (Levels.CAMPAIGN_LEVELS.size + 1..highest).toList()
     }
-    content.addView(cardsWrap)
+    content.addView(sectionLabel(a, a.getString(R.string.section_endless)).apply {
+        setPadding(0, d(a, 18f), 0, 0)
+    })
+    content.addView(tileGrid(a, ladderIds, columns))
+
+    content.addView(
+        Ui.text(a, a.getString(R.string.unlock_hint), 10f, Pal.slate400, Fonts.sans(a)).apply {
+            setPadding(0, d(a, 16f), 0, 0)
+            setLineSpacing(d(a, 2f).toFloat(), 1.15f)
+        }
+    )
+
     scroll.addView(content)
     Ui.animatePanelIn(content)
     return scroll
 }
 
-private fun buildLevelCard(a: MainActivity, lvl: LevelBlueprint): View {
-    val rec = a.save.completed[lvl.id]
-    val isTribute = lvl.id == 6
-    val isAcid = lvl.hasAcidHazards
-    val fill = when {
-        isTribute -> Pal.cardTribute
-        isAcid -> Pal.cardAcid
-        else -> Pal.card
+private fun tileGrid(a: MainActivity, ids: List<Int>, columns: Int): View {
+    val wrap = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
+    val rows = (ids.size + columns - 1) / columns
+    for (r in 0 until rows) {
+        val row = LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.TOP
+        }
+        for (c in 0 until columns) {
+            val lp = LinearLayout.LayoutParams(0, WRAP, 1f).apply {
+                val m = d(a, 4f)
+                setMargins(m, m, m, m)
+            }
+            val idx = r * columns + c
+            if (idx < ids.size) row.addView(buildLevelTile(a, ids[idx]), lp)
+            else row.addView(View(a), lp)
+        }
+        wrap.addView(row)
     }
-    val stroke = when {
-        isTribute -> Color.argb(128, 245, 158, 11)
-        isAcid -> Color.argb(89, 163, 230, 53)
-        else -> Pal.slate800
-    }
-    val card = LinearLayout(a).apply {
-        orientation = LinearLayout.VERTICAL
-        background = Ui.roundedBg(a, fill, 12f, stroke)
-        setPadding(d(a, 14f), d(a, 14f), d(a, 14f), d(a, 12f))
-        isClickable = true
-        setOnClickListener { a.loadLevel(lvl) }
+    return wrap
+}
+
+private fun buildLevelTile(a: MainActivity, id: Int): View {
+    val lvl = Levels.getLevel(id)
+    val unlocked = id <= a.save.highestUnlocked
+    val rec = a.save.completed[id]
+    val completed = rec != null
+    val isNext = id == a.save.highestUnlocked
+    val tier = tierColor(lvl.difficulty)
+
+    val tile = FrameLayout(a).apply {
+        background = Ui.roundedBg(
+            a,
+            when {
+                !unlocked -> Color.argb(220, 9, 20, 35)
+                isNext -> Color.parseColor("#12263F")
+                else -> Pal.glass
+            },
+            18f,
+            when {
+                isNext -> Pal.amber400
+                completed -> Color.argb(90, 52, 211, 153)
+                else -> Color.argb(52, 148, 163, 184)
+            },
+            if (isNext) 2f else 1f
+        )
+        setPadding(d(a, 9f), d(a, 8f), d(a, 9f), d(a, 8f))
+        elevation = if (isNext) d(a, 4f).toFloat() else 0f
     }
 
+    val col = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
     val top = Ui.hRow(a)
-    val code = Ui.text(
-        a,
-        "${lvl.code}. ${lvl.difficulty}",
-        11f,
-        if (isAcid) Pal.lime400 else Pal.amber400,
-        Fonts.mono(a), bold = true
+    top.addView(
+        Ui.text(a, num(id), 23f, if (!unlocked) Pal.slate600 else if (isNext) Pal.amber300 else Pal.slate50, Fonts.display(a), bold = true)
     )
-    top.addView(code, LinearLayout.LayoutParams(0, WRAP, 1f))
-    top.addView(Ui.starRow(a, rec?.stars ?: 0, 12f))
-    card.addView(top)
+    top.addView(View(a), LinearLayout.LayoutParams(0, 1, 1f))
+    if (!unlocked) {
+        top.addView(Ui.icon(a, R.drawable.ic_lock, 15f, Pal.slate600))
+    } else if (completed) {
+        top.addView(Ui.icon(a, R.drawable.ic_check_circle_2, 15f, Pal.emerald400))
+    } else {
+        top.addView(Ui.icon(a, R.drawable.ic_play_filled, 13f, Pal.amber400))
+    }
+    col.addView(top)
 
-    card.addView(
-        Ui.text(a, lvl.name, 15f, Pal.slate100, Fonts.display(a), bold = true).apply {
-            setPadding(0, d(a, 6f), 0, 0)
-            maxLines = 2
-        }
-    )
-    card.addView(
-        Ui.text(a, lvl.subtitle, 11f, Pal.slate400, Fonts.sans(a)).apply {
-            setPadding(0, d(a, 4f), 0, 0)
-            maxLines = 2
-            ellipsize = android.text.TextUtils.TruncateAt.END
+    col.addView(
+        Ui.text(a, lvl.difficulty.uppercase(), 8f, if (unlocked) tier else Pal.slate600, Fonts.mono(a), bold = true).apply {
+            letterSpacing = 0.14f
+            setPadding(0, d(a, 1f), 0, 0)
+            maxLines = 1
         }
     )
 
-    val bottom = Ui.hRow(a)
-    bottom.setPadding(0, d(a, 10f), 0, 0)
-    bottom.addView(
-        Ui.text(a, lvl.mechanicTag ?: a.getString(R.string.level_classic), 10f, Pal.slate400, Fonts.sans(a)),
-        LinearLayout.LayoutParams(0, WRAP, 1f)
+    val stars = Ui.starRow(a, rec?.stars ?: 0, 11f)
+    stars.setPadding(0, d(a, 6f), 0, d(a, 3f))
+    if (!unlocked) {
+        for (i in 0 until stars.childCount) {
+            (stars.getChildAt(i) as? ImageView)?.imageTintList = ColorStateList.valueOf(Pal.slate800)
+        }
+    }
+    col.addView(stars)
+
+    col.addView(
+        Ui.text(a, lvl.name, 9.5f, if (unlocked) Pal.slate200 else Pal.slate600, Fonts.sans(a)).apply {
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
     )
-    bottom.addView(
+    col.addView(
         Ui.text(
             a,
-            if (rec != null) a.getString(R.string.level_best_fmt, rec.bestMoves, lvl.parMoves)
-            else a.getString(R.string.level_par_fmt, lvl.parMoves),
-            10f, Pal.slate300, Fonts.mono(a)
-        )
+            when {
+                !unlocked -> a.getString(R.string.tile_locked)
+                rec != null -> a.getString(R.string.tile_best_fmt, rec.bestMoves, lvl.parMoves)
+                else -> a.getString(R.string.tile_par_fmt, lvl.parMoves)
+            },
+            8.5f,
+            if (!unlocked) Pal.slate700 else Pal.slate400,
+            Fonts.mono(a)
+        ).apply { setPadding(0, d(a, 3f), 0, 0) }
     )
-    card.addView(bottom)
-    return card
+
+    tile.addView(col, FrameLayout.LayoutParams(MATCH, WRAP))
+
+    Ui.attachClick(tile) {
+        if (!unlocked) {
+            a.audio.playLocked()
+            Ui.shake(tile)
+        } else {
+            a.loadLevel(lvl)
+        }
+    }
+    return tile
 }
 
 // ---------------------------------------------------------------------------- play screen
+
+private class DockItem(
+    val view: LinearLayout,
+    val circle: FrameLayout,
+    val icon: ImageView,
+    val label: TextView
+)
 
 class PlayScreen(val game: MainActivity) : LinearLayout(game) {
 
@@ -384,173 +597,243 @@ class PlayScreen(val game: MainActivity) : LinearLayout(game) {
     private val refreshers = mutableListOf<() -> Unit>()
     private var panelRefreshers: MutableList<() -> Unit> = mutableListOf()
 
-    private lateinit var stripTitle: TextView
-    private lateinit var stripStats: TextView
-    private lateinit var stripStars: LinearLayout
-    private lateinit var stripMoves: TextView
-    private lateinit var toolButton: LinearLayout
-    private lateinit var toolIcon: ImageView
-    private lateinit var toolLabel: TextView
-    private lateinit var undoButton: LinearLayout
-    private lateinit var undoIcon: ImageView
-    private lateinit var undoLabel: TextView
-    private lateinit var audioIcon: ImageView
-    private lateinit var audioLabel: TextView
+    private lateinit var hudStars: LinearLayout
+    private lateinit var hudMoves: TextView
+    private lateinit var hudDrains: TextView
+    private lateinit var hudComboChip: LinearLayout
+    private lateinit var hudCombo: TextView
+    private lateinit var hudHullRow: LinearLayout
+    private lateinit var hudHullBar: BarView
+    private lateinit var hudHullPct: TextView
+
+    private lateinit var toolItem: DockItem
+    private lateinit var undoItem: DockItem
+    private lateinit var audioItem: DockItem
 
     init {
         orientation = if (wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
-        setBackgroundColor(Pal.bg)
+        setBackgroundColor(Pal.bgDeep)
 
         board.audio = game.audio
         board.onTileAction = { r, c, gesture -> game.handleTileAction(r, c, gesture) }
-        board.contentDescription = game.getString(R.string.board_desc_fmt, game.level.name, game.level.cols, game.level.rows)
+        board.contentDescription = game.getString(
+            R.string.board_desc_fmt, game.level.name, game.level.cols, game.level.rows
+        )
 
         if (wide) {
             addView(board, LinearLayout.LayoutParams(0, MATCH, 1f))
-            addView(makeRail(embedded = false))
+            addView(makeRail(embedded = false), LinearLayout.LayoutParams(d(game, 372f), MATCH))
         } else {
-            addView(buildStrip(), LinearLayout.LayoutParams(MATCH, WRAP))
+            addView(
+                buildHudStrip(),
+                LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(d(game, 10f), d(game, 8f), d(game, 10f), 0) }
+            )
             addView(board, LinearLayout.LayoutParams(MATCH, 0, 1f))
-            addView(buildThumbBar(), LinearLayout.LayoutParams(MATCH, WRAP))
+            addView(
+                buildDock(),
+                LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(d(game, 10f), d(game, 6f), d(game, 10f), d(game, 10f)) }
+            )
         }
         refresh()
     }
 
-    private fun buildStrip(): View {
-        val strip = LinearLayout(game).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(d(game, 16f), d(game, 6f), d(game, 16f), d(game, 6f))
-            setBackgroundColor(Pal.topBar)
-            isClickable = true
-            setOnClickListener { openHudPanel() }
-        }
-        val col = LinearLayout(game).apply { orientation = LinearLayout.VERTICAL }
-        stripTitle = Ui.text(game, "", 13f, Pal.slate100, Fonts.display(game), bold = true)
-        stripStats = Ui.text(game, "", 11f, Pal.slate400, Fonts.sans(game))
-        col.addView(stripTitle)
-        col.addView(stripStats)
-        strip.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
+    // ------------------------------------------------------------------ HUD strip (portrait)
 
-        val right = Ui.hRow(game)
-        stripStars = Ui.starRow(game, 0, 13f)
-        right.addView(stripStars)
-        right.addView(Ui.spacer(game, 10, 0))
-        stripMoves = Ui.text(game, "", 11f, Pal.slate200, Fonts.mono(game), bold = true)
-        right.addView(stripMoves)
-        strip.addView(right)
+    private fun buildHudStrip(): View {
+        val strip = LinearLayout(game).apply {
+            orientation = LinearLayout.VERTICAL
+            background = Ui.roundedBg(game, Color.argb(222, 10, 22, 38), 18f, Color.argb(76, 148, 163, 184), 1f)
+            setPadding(d(game, 12f), d(game, 8f), d(game, 10f), d(game, 8f))
+            isClickable = true
+        }
+        Ui.attachClick(strip) { openHudPanel() }
+
+        val row = Ui.hRow(game)
+        hudStars = Ui.starRow(game, 0, 14f)
+        row.addView(hudStars)
+        row.addView(Ui.spacer(game, 10, 0))
+        hudMoves = Ui.text(game, "", 12f, Pal.slate100, Fonts.mono(game), bold = true)
+        row.addView(hudMoves)
+        row.addView(Ui.spacer(game, 10, 0))
+        val drainsChip = Ui.hRow(game)
+        drainsChip.addView(Ui.icon(game, R.drawable.ic_droplets, 14f, Pal.sky400))
+        drainsChip.addView(Ui.spacer(game, 4, 0))
+        hudDrains = Ui.text(game, "", 12f, Pal.slate100, Fonts.mono(game), bold = true)
+        drainsChip.addView(hudDrains)
+        row.addView(drainsChip)
+        row.addView(Ui.spacer(game, 8, 0))
+
+        hudComboChip = Ui.hRow(game)
+        hudComboChip.setBackground(Ui.roundedBg(game, Color.argb(56, 52, 211, 153), 10f))
+        hudComboChip.setPadding(d(game, 6f), d(game, 2f), d(game, 6f), d(game, 2f))
+        hudCombo = Ui.text(game, "", 11f, Pal.emerald400, Fonts.mono(game), bold = true)
+        hudComboChip.addView(hudCombo)
+        row.addView(hudComboChip)
+
+        row.addView(View(game), LinearLayout.LayoutParams(0, 1, 1f))
+        row.addView(Ui.icon(game, R.drawable.ic_chevron_up, 18f, Pal.slate400))
+        strip.addView(row)
+
+        hudHullRow = Ui.hRow(game)
+        hudHullRow.setPadding(0, d(game, 7f), 0, 0)
+        hudHullRow.addView(Ui.icon(game, R.drawable.ic_shield, 13f, Pal.slate300))
+        hudHullRow.addView(Ui.spacer(game, 5, 0))
+        hudHullBar = BarView(game)
+        hudHullRow.addView(hudHullBar, LinearLayout.LayoutParams(0, d(game, 8f), 1f))
+        hudHullRow.addView(Ui.spacer(game, 8, 0))
+        hudHullPct = Ui.text(game, "", 11f, Pal.lime300, Fonts.mono(game), bold = true)
+        hudHullRow.addView(hudHullPct)
+        strip.addView(hudHullRow)
 
         refreshers.add {
-            val lvl = game.level
-            stripTitle.text = if (lvl.isProcedural) lvl.name else "${lvl.code}. ${lvl.name}"
-            val sealed = game.sealedDrains()
-            val active = game.activeDrains()
-            var stats = game.getString(R.string.drains_fmt, sealed, active)
-            if (lvl.hasAcidHazards) stats += " · " + game.getString(R.string.hull_bar_fmt, game.hullIntegrity.toInt())
-            if (game.combo >= 2) stats += game.getString(R.string.combo_strip_fmt, game.combo)
-            stripStats.text = stats
-            Ui.setStars(stripStars, game.projectedStars(), 13f)
-            stripMoves.text = game.getString(R.string.moves_fmt, game.moves, lvl.parMoves)
+            Ui.setStars(hudStars, game.projectedStars(), 14f)
+            hudMoves.text = game.getString(R.string.moves_fmt, game.moves, game.level.parMoves)
+            hudDrains.text = "${game.sealedDrains()}/${game.activeDrains()}"
+            val showCombo = game.combo >= 2
+            hudComboChip.visibility = if (showCombo) View.VISIBLE else View.GONE
+            if (showCombo) hudCombo.text = game.getString(R.string.combo_short_fmt, game.combo)
+            val acid = game.level.hasAcidHazards
+            hudHullRow.visibility = if (acid) View.VISIBLE else View.GONE
+            if (acid) {
+                hudHullBar.progress = game.hullIntegrity
+                hudHullBar.fillColor = when {
+                    game.hullIntegrity < 35f -> Pal.rose500
+                    game.sim.acidSpills.isNotEmpty() -> Pal.lime400
+                    else -> Pal.emerald400
+                }
+                hudHullPct.text = game.getString(R.string.hull_short_fmt, game.hullIntegrity.toInt())
+                hudHullPct.setTextColor(if (game.hullIntegrity < 40f) Pal.rose400 else Pal.lime300)
+            }
         }
         return strip
     }
 
-    private fun buildThumbBar(): View {
-        val bar = LinearLayout(game).apply {
+    // ------------------------------------------------------------------ thumb dock (portrait)
+
+    private fun dockItem(iconRes: Int, label: String, big: Boolean, onClick: () -> Unit): DockItem {
+        val col = LinearLayout(game).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(d(game, 2f), d(game, 2f), d(game, 2f), d(game, 2f))
+        }
+        val size = d(game, if (big) 62f else 46f)
+        val circle = FrameLayout(game).apply {
+            layoutParams = LinearLayout.LayoutParams(size, size)
+            background = Ui.ovalBg(game, Pal.glass2, Color.argb(90, 148, 163, 184), 1.5f)
+            elevation = d(game, 4f).toFloat()
+        }
+        val icon = ImageView(game).apply {
+            setImageResource(iconRes)
+            imageTintList = ColorStateList.valueOf(Pal.slate100)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }
+        circle.addView(
+            icon,
+            FrameLayout.LayoutParams((size * 0.46f).toInt(), (size * 0.46f).toInt(), Gravity.CENTER)
+        )
+        col.addView(circle)
+        val labelView = Ui.text(game, label, 9f, Pal.slate400, Fonts.sans(game), bold = true).apply {
+            letterSpacing = 0.08f
+            gravity = Gravity.CENTER
+            setPadding(0, d(game, 4f), 0, 0)
+        }
+        col.addView(labelView)
+        Ui.attachClick(col, onClick)
+        return DockItem(col, circle, icon, labelView)
+    }
+
+    private fun buildDock(): View {
+        val dock = LinearLayout(game).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(d(game, 4f), d(game, 6f), d(game, 4f), d(game, 8f))
-            setBackgroundColor(Pal.topBar)
+            setPadding(d(game, 8f), d(game, 8f), d(game, 8f), d(game, 8f))
+            background = Ui.roundedBg(game, Color.argb(242, 10, 22, 38), 26f, Color.argb(90, 148, 163, 184), 1f)
+            elevation = d(game, 10f).toFloat()
         }
 
-        fun thumb(iconRes: Int, label: String, onClick: () -> Unit): LinearLayout {
-            val item = LinearLayout(game).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                minimumHeight = d(game, 44f)
-                setPadding(d(game, 10f), d(game, 4f), d(game, 10f), d(game, 4f))
-                isClickable = true
-                setOnClickListener { onClick() }
-            }
-            item.addView(Ui.icon(game, iconRes, 17f, Pal.slate300))
-            item.addView(Ui.text(game, label, 10f, Pal.slate300, Fonts.sans(game)).apply {
-                setPadding(0, d(game, 2f), 0, 0)
-            })
-            return item
-        }
-
-        toolButton = thumb(R.drawable.ic_rotate_cw, game.getString(R.string.btn_rotate)) {
+        toolItem = dockItem(R.drawable.ic_rotate_cw, game.getString(R.string.rotate_short), true) {
             game.toolMode = if (game.toolMode == ToolMode.ROTATE) ToolMode.INVERT else ToolMode.ROTATE
             refresh()
         }
-        toolIcon = toolButton.getChildAt(0) as ImageView
-        toolLabel = toolButton.getChildAt(1) as TextView
-        addThumb(bar, toolButton)
+        dock.addView(toolItem.view, LinearLayout.LayoutParams(0, WRAP, 1.18f))
 
-        undoButton = thumb(R.drawable.ic_undo_2, game.getString(R.string.btn_undo)) { game.undo() }
-        undoIcon = undoButton.getChildAt(0) as ImageView
-        undoLabel = undoButton.getChildAt(1) as TextView
-        addThumb(bar, undoButton)
+        undoItem = dockItem(R.drawable.ic_undo_2, game.getString(R.string.undo_short), false) { game.undo() }
+        dock.addView(undoItem.view, LinearLayout.LayoutParams(0, WRAP, 1f))
 
-        addThumb(bar, thumb(R.drawable.ic_help_circle, game.getString(R.string.btn_hint)) { game.hint() })
-        addThumb(bar, thumb(R.drawable.ic_droplets, game.getString(R.string.btn_theme)) { game.cycleTheme() })
+        dock.addView(
+            dockItem(R.drawable.ic_help_circle, game.getString(R.string.hint_short), false) { game.hint() }.view,
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
+        dock.addView(
+            dockItem(R.drawable.ic_droplets, game.getString(R.string.theme_short), false) { game.cycleTheme() }.view,
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
 
-        val audioItem = thumb(if (game.save.muted) R.drawable.ic_volume_x else R.drawable.ic_volume_2, game.getString(R.string.btn_audio)) {
-            game.toggleMute()
-        }
-        audioIcon = audioItem.getChildAt(0) as ImageView
-        audioLabel = audioItem.getChildAt(1) as TextView
-        addThumb(bar, audioItem)
+        audioItem = dockItem(
+            if (game.save.muted) R.drawable.ic_volume_x else R.drawable.ic_volume_2,
+            game.getString(if (game.save.muted) R.string.muted_short else R.string.sound_short),
+            false
+        ) { game.toggleMute() }
+        dock.addView(audioItem.view, LinearLayout.LayoutParams(0, WRAP, 1f))
 
-        addThumb(bar, thumb(R.drawable.ic_book_open, game.getString(R.string.btn_levels)) { game.goLevelSelect() })
+        dock.addView(
+            dockItem(R.drawable.ic_book_open, game.getString(R.string.levels_short), false) {
+                game.goLevelSelect()
+            }.view,
+            LinearLayout.LayoutParams(0, WRAP, 1f)
+        )
 
         refreshers.add {
             val invert = game.toolMode == ToolMode.INVERT
-            toolIcon.setImageResource(if (invert) R.drawable.ic_arrow_left_right else R.drawable.ic_rotate_cw)
-            toolIcon.imageTintList = android.content.res.ColorStateList.valueOf(if (invert) Pal.sky400 else Pal.amber400)
-            toolLabel.text = game.getString(if (invert) R.string.btn_invert else R.string.btn_rotate)
-            toolLabel.setTextColor(if (invert) Pal.sky400 else Pal.amber400)
+            toolItem.circle.background = if (invert) {
+                Ui.gradientBg(game, Ui.CYAN_GRADIENT, 31f, Color.argb(120, 224, 242, 254), 1.5f)
+            } else {
+                Ui.gradientBg(game, Ui.AMBER_GRADIENT, 31f, Color.argb(160, 254, 243, 199), 1.5f)
+            }
+            toolItem.icon.setImageResource(if (invert) R.drawable.ic_arrow_left_right else R.drawable.ic_rotate_cw)
+            toolItem.icon.imageTintList = ColorStateList.valueOf(Pal.slate950)
+            toolItem.label.text = game.getString(if (invert) R.string.invert_short else R.string.rotate_short)
+            toolItem.label.setTextColor(if (invert) Pal.sky300 else Pal.amber300)
 
             val canUndo = game.history.isNotEmpty()
-            undoButton.alpha = if (canUndo) 1f else 0.35f
-            undoIcon.imageTintList = android.content.res.ColorStateList.valueOf(Pal.slate300)
-            undoLabel.setTextColor(Pal.slate300)
+            undoItem.view.alpha = if (canUndo) 1f else 0.35f
+            undoItem.view.isEnabled = canUndo
 
-            audioIcon.setImageResource(if (game.save.muted) R.drawable.ic_volume_x else R.drawable.ic_volume_2)
+            audioItem.icon.setImageResource(if (game.save.muted) R.drawable.ic_volume_x else R.drawable.ic_volume_2)
+            audioItem.label.text = game.getString(if (game.save.muted) R.string.muted_short else R.string.sound_short)
+            audioItem.icon.imageTintList = ColorStateList.valueOf(if (game.save.muted) Pal.slate500 else Pal.slate100)
         }
-        return bar
+        return dock
     }
 
-    private fun addThumb(bar: LinearLayout, item: LinearLayout) {
-        bar.addView(item, LinearLayout.LayoutParams(0, WRAP, 1f))
-    }
+    // ------------------------------------------------------------------ rail / hardware panel
 
     private fun makeRail(embedded: Boolean): LinearLayout {
         val a = game
         val rail = LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(if (embedded) Pal.rail else Pal.rail)
-            setPadding(d(a, 18f), d(a, 18f), d(a, 18f), d(a, 18f))
-            if (!embedded) layoutParams = LinearLayout.LayoutParams(d(a, 336f), MATCH)
+            setBackgroundColor(Pal.bgDeep)
+            setPadding(d(a, 12f), d(a, 10f), d(a, 12f), d(a, 18f))
         }
 
-        val meta = Ui.text(a, "", 11f, Pal.amber400, Fonts.mono(a))
-        val name = Ui.text(a, "", 22f, Pal.slate50, Fonts.display(a), bold = true)
+        val titleCard = card(a)
+        val meta = Ui.text(a, "", 10f, Pal.amber300, Fonts.mono(a), bold = true).apply { letterSpacing = 0.12f }
+        val name = Ui.text(a, "", 21f, Pal.slate50, Fonts.display(a), bold = true)
         val sub = Ui.text(a, "", 11f, Pal.slate400, Fonts.sans(a)).apply { maxLines = 3 }
-        rail.addView(meta)
-        rail.addView(name)
-        rail.addView(sub)
-        rail.addView(Ui.divider(a).apply { setPadding(0, d(a, 10f), 0, 0) })
+        titleCard.addView(meta)
+        titleCard.addView(name, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = d(a, 3f) })
+        titleCard.addView(sub, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = d(a, 4f) })
+        rail.addView(titleCard, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = d(a, 9f) })
 
-        // pressure gauge
+        val gaugeCard = card(a)
         val gauge = PressureGaugeView(a)
-        rail.addView(gauge, LinearLayout.LayoutParams(MATCH, d(a, 72f)).apply { topMargin = d(a, 8f) })
-
+        gaugeCard.addView(gauge, LinearLayout.LayoutParams(MATCH, d(a, 72f)))
         val starsRow = Ui.starRow(a, 0, 15f)
-        val movesText = Ui.text(a, "", 11f, Pal.slate100, Fonts.mono(a), bold = true)
+        val movesText = Ui.text(a, "", 12f, Pal.slate100, Fonts.mono(a), bold = true)
         val parText = Ui.text(a, "", 11f, Pal.slate500, Fonts.mono(a))
         val timeText = Ui.text(a, "", 11f, Pal.slate300, Fonts.mono(a))
         val statRow = Ui.hRow(a)
+        statRow.setPadding(0, d(a, 6f), 0, 0)
         statRow.addView(starsRow)
         statRow.addView(View(a), LinearLayout.LayoutParams(0, 1, 1f))
         statRow.addView(movesText)
@@ -559,7 +842,7 @@ class PlayScreen(val game: MainActivity) : LinearLayout(game) {
             setPadding(d(a, 6f), 0, d(a, 6f), 0)
         })
         statRow.addView(timeText)
-        rail.addView(statRow)
+        gaugeCard.addView(statRow)
 
         val scoreText = Ui.text(a, "", 11f, Pal.slate400, Fonts.sans(a))
         val chainText = Ui.text(a, "", 11f, Pal.slate500, Fonts.sans(a))
@@ -567,113 +850,133 @@ class PlayScreen(val game: MainActivity) : LinearLayout(game) {
         scoreRow.setPadding(0, d(a, 8f), 0, 0)
         scoreRow.addView(scoreText, LinearLayout.LayoutParams(0, WRAP, 1f))
         scoreRow.addView(chainText)
-        rail.addView(scoreRow)
+        gaugeCard.addView(scoreRow)
+        rail.addView(gaugeCard, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = d(a, 9f) })
 
-        // hull
-        val hullWrap = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
+        val hullCard = card(a)
         val hullTop = Ui.hRow(a)
         val hullIcon = Ui.icon(a, R.drawable.ic_shield, 13f, Pal.slate300)
         val hullLabel = Ui.text(a, a.getString(R.string.hull_integrity), 11f, Pal.slate300, Fonts.sans(a), bold = true)
-        val hullPct = Ui.text(a, "", 11f, Pal.lime300, Fonts.mono(a), bold = true)
+        val hullPct = Ui.text(a, "", 12f, Pal.lime300, Fonts.mono(a), bold = true)
         val hullLeft = Ui.hRow(a)
         hullLeft.addView(hullIcon)
         hullLeft.addView(Ui.spacer(a, 5, 0))
         hullLeft.addView(hullLabel)
         hullTop.addView(hullLeft, LinearLayout.LayoutParams(0, WRAP, 1f))
         hullTop.addView(hullPct)
-        hullWrap.addView(hullTop)
+        hullCard.addView(hullTop)
         val hullBar = BarView(a)
-        hullWrap.addView(hullBar, LinearLayout.LayoutParams(MATCH, d(a, 8f)).apply { topMargin = d(a, 5f) })
-        rail.addView(hullWrap, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = d(a, 12f) })
+        hullCard.addView(hullBar, LinearLayout.LayoutParams(MATCH, d(a, 8f)).apply { topMargin = d(a, 6f) })
+        rail.addView(hullCard, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = d(a, 9f) })
 
-        // objectives
+        val objCard = card(a)
+        objCard.addView(sectionLabel(a, a.getString(R.string.objectives_title)))
         val objectives = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
-        rail.addView(objectives, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = d(a, 12f) })
+        objCard.addView(objectives, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = d(a, 2f) })
+        rail.addView(objCard, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = d(a, 9f) })
 
-        // tool selector
+        // Tool segmented selector
+        val toolCard = card(a)
+        toolCard.addView(sectionLabel(a, a.getString(R.string.btn_rotate) + " / " + a.getString(R.string.btn_invert)))
         val toolWrap = LinearLayout(a).apply {
             orientation = LinearLayout.HORIZONTAL
-            background = Ui.roundedBg(a, Pal.slate900, 8f)
+            background = Ui.roundedBg(a, Pal.slate900, 22f)
             setPadding(d(a, 4f), d(a, 4f), d(a, 4f), d(a, 4f))
         }
         val rotateSel = Ui.hRow(a)
         val invertSel = Ui.hRow(a)
+
         fun fillSegment(target: LinearLayout, iconRes: Int, label: String) {
             target.removeAllViews()
             target.gravity = Gravity.CENTER
-            target.addView(Ui.icon(a, iconRes, 13f, Pal.slate200))
+            target.setPadding(d(a, 6f), d(a, 9f), d(a, 6f), d(a, 9f))
+            target.addView(Ui.icon(a, iconRes, 15f, Pal.slate200))
             target.addView(Ui.spacer(a, 6, 0))
             target.addView(Ui.text(a, label, 11f, Pal.slate200, Fonts.sans(a), bold = true))
         }
-        rotateSel.isClickable = true
-        rotateSel.setOnClickListener { a.toolMode = ToolMode.ROTATE; refresh() }
-        invertSel.isClickable = true
-        invertSel.setOnClickListener { a.toolMode = ToolMode.INVERT; refresh() }
+
+        Ui.attachClick(rotateSel) { a.toolMode = ToolMode.ROTATE; refresh() }
+        Ui.attachClick(invertSel) { a.toolMode = ToolMode.INVERT; refresh() }
         toolWrap.addView(rotateSel, LinearLayout.LayoutParams(0, WRAP, 1f))
         toolWrap.addView(invertSel, LinearLayout.LayoutParams(0, WRAP, 1f))
-        rail.addView(toolWrap, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = d(a, 14f) })
+        toolCard.addView(toolWrap, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = d(a, 8f) })
+        rail.addView(toolCard, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = d(a, 9f) })
 
-        // undo / hint
+        // Undo / hint
         val actionRow = Ui.hRow(a)
-        actionRow.setPadding(0, d(a, 8f), 0, 0)
-        val undo = Ui.button(a, a.getString(R.string.btn_undo), Pal.slate900, Pal.slate200, R.drawable.ic_undo_2, stroke = Pal.slate700, sizeSp = 11f, padH = 10f, padV = 8f) { a.undo() }
-        val hint = Ui.button(a, a.getString(R.string.btn_hint), Pal.slate900, Pal.amber300, R.drawable.ic_help_circle, stroke = Pal.slate700, sizeSp = 11f, padH = 10f, padV = 8f) { a.hint() }
+        val undo = Ui.button(a, a.getString(R.string.btn_undo), Pal.glass2, Pal.slate100, R.drawable.ic_undo_2,
+            stroke = Color.argb(80, 148, 163, 184), cornerDp = 22f, sizeSp = 12f, padH = 12f, padV = 12f) { a.undo() }
+        val hint = Ui.button(a, a.getString(R.string.btn_hint), Pal.glass2, Pal.amber300, R.drawable.ic_help_circle,
+            stroke = Color.argb(80, 245, 158, 11), cornerDp = 22f, sizeSp = 12f, padH = 12f, padV = 12f) { a.hint() }
         actionRow.addView(undo, LinearLayout.LayoutParams(0, WRAP, 1f))
         actionRow.addView(Ui.spacer(a, 8, 0))
         actionRow.addView(hint, LinearLayout.LayoutParams(0, WRAP, 1f))
-        rail.addView(actionRow)
+        rail.addView(actionRow, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = d(a, 9f) })
 
-        // valve toggle
-        val valve = Ui.button(a, "", Pal.slate900, Pal.slate200, R.drawable.ic_gauge, stroke = Pal.slate700, sizeSp = 11f, padH = 10f, padV = 9f) {
+        val valve = Ui.button(a, "", Pal.glass2, Pal.slate200, R.drawable.ic_gauge,
+            stroke = Color.argb(90, 148, 163, 184), cornerDp = 24f, sizeSp = 12f, padH = 14f, padV = 14f) {
             a.toggleFlow()
         }
-        rail.addView(valve, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = d(a, 8f) })
+        rail.addView(valve, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = d(a, 9f) })
 
-        // bottom settings
-        val bottom = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
-        bottom.setPadding(0, d(a, 14f), 0, 0)
-
-        val themeBtn = Ui.text(a, "", 11f, Pal.slate300, Fonts.sans(a)).apply {
-            isClickable = true
-            setOnClickListener { a.cycleTheme() }
+        // Settings card with circular toggles
+        val settings = card(a)
+        settings.addView(sectionLabel(a, a.getString(R.string.settings_title)))
+        val settingsRow = LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
         }
-        val soundRow = Ui.hRow(a)
-        val soundIcon = Ui.icon(a, R.drawable.ic_volume_2, 14f, Pal.slate300)
-        val soundLabel = Ui.text(a, "", 11f, Pal.slate300, Fonts.sans(a))
-        soundRow.isClickable = true
-        soundRow.setOnClickListener { a.toggleMute() }
-        soundRow.addView(soundIcon)
-        soundRow.addView(Ui.spacer(a, 5, 0))
-        soundRow.addView(soundLabel)
+        settingsRow.setPadding(0, d(a, 8f), 0, 0)
 
-        val settingsRow = Ui.hRow(a)
-        settingsRow.addView(themeBtn, LinearLayout.LayoutParams(0, WRAP, 1f))
-        settingsRow.addView(soundRow)
-        bottom.addView(settingsRow)
+        val themeIcon = Ui.icon(a, R.drawable.ic_droplets, 16f, Pal.amber300)
+        val soundIcon = Ui.icon(a, R.drawable.ic_volume_2, 16f, Pal.slate200)
+        val hapticsIcon = Ui.icon(a, R.drawable.ic_vibrate, 16f, Pal.slate200)
+        val indexIcon = Ui.icon(a, R.drawable.ic_book_open, 16f, Pal.slate200)
 
-        val extrasRow = Ui.hRow(a)
-        extrasRow.setPadding(0, d(a, 6f), 0, 0)
-        val haptics = Ui.text(a, "", 11f, Pal.slate500, Fonts.sans(a)).apply {
-            isClickable = true
-            setOnClickListener { a.toggleHaptics() }
+        fun settingButton(icon: ImageView, label: String, onClick: () -> Unit): LinearLayout {
+            val col = LinearLayout(a).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(d(a, 4f), d(a, 4f), d(a, 4f), d(a, 2f))
+            }
+            val circle = FrameLayout(a).apply {
+                layoutParams = LinearLayout.LayoutParams(d(a, 44f), d(a, 44f))
+                background = Ui.ovalBg(a, Pal.glass2, Color.argb(76, 148, 163, 184), 1f)
+            }
+            (icon.parent as? ViewGroup)?.removeView(icon)
+            circle.addView(icon, FrameLayout.LayoutParams(d(a, 19f), d(a, 19f), Gravity.CENTER))
+            col.addView(circle)
+            col.addView(Ui.text(a, label, 8f, Pal.slate400, Fonts.sans(a), bold = true).apply {
+                letterSpacing = 0.1f
+                gravity = Gravity.CENTER
+                setPadding(0, d(a, 4f), 0, 0)
+            })
+            Ui.attachClick(col, onClick)
+            return col
         }
-        val index = Ui.text(a, a.getString(R.string.chamber_index), 11f, Pal.slate500, Fonts.sans(a)).apply {
-            isClickable = true
-            setOnClickListener { a.goLevelSelect() }
-        }
-        extrasRow.addView(haptics, LinearLayout.LayoutParams(0, WRAP, 1f))
-        extrasRow.addView(index)
-        bottom.addView(extrasRow)
-        rail.addView(bottom)
 
-        rail.addView(Ui.text(a, a.getString(R.string.controls_hint), 10f, Pal.slate500, Fonts.sans(a)).apply {
+        settingsRow.addView(settingButton(themeIcon, a.getString(R.string.theme_short)) { a.cycleTheme() }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        settingsRow.addView(settingButton(soundIcon, a.getString(R.string.sound_short)) { a.toggleMute() }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        settingsRow.addView(settingButton(hapticsIcon, a.getString(R.string.haptics_short)) { a.toggleHaptics() }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        settingsRow.addView(settingButton(indexIcon, a.getString(R.string.index_short)) { a.goLevelSelect() }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        settings.addView(settingsRow)
+
+        val themeLine = Ui.text(a, "", 10f, Pal.slate500, Fonts.mono(a)).apply {
             setPadding(0, d(a, 8f), 0, 0)
-        })
+            letterSpacing = 0.08f
+        }
+        settings.addView(themeLine)
+        rail.addView(settings, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = d(a, 9f) })
+
+        rail.addView(
+            Ui.text(a, a.getString(R.string.controls_hint), 9f, Pal.slate500, Fonts.sans(a)).apply {
+                setPadding(0, d(a, 2f), 0, 0)
+            }
+        )
 
         val register: (() -> Unit) -> Unit = { block ->
             if (embedded) panelRefreshers.add(block) else refreshers.add(block)
         }
-
         register {
             val lvl = a.level
             val kind = when {
@@ -685,7 +988,11 @@ class PlayScreen(val game: MainActivity) : LinearLayout(game) {
             name.text = lvl.name
             sub.text = lvl.subtitle
 
-            gauge.set(a.sim.pressurePercent, a.sim.leaks.isNotEmpty() || a.sim.mixingCells.isNotEmpty(), a.sim.isWon)
+            gauge.set(
+                a.sim.pressurePercent,
+                a.sim.leaks.isNotEmpty() || a.sim.mixingCells.isNotEmpty(),
+                a.sim.isWon
+            )
             Ui.setStars(starsRow, a.projectedStars(), 15f)
             movesText.text = a.moves.toString()
             parText.text = a.getString(R.string.par_fmt, lvl.parMoves)
@@ -694,43 +1001,48 @@ class PlayScreen(val game: MainActivity) : LinearLayout(game) {
             chainText.text = if (a.combo >= 2) a.getString(R.string.chain_fmt, a.combo) else a.getString(R.string.chain_ready)
             chainText.setTextColor(if (a.combo >= 2) Pal.emerald400 else Pal.slate500)
 
-            hullWrap.visibility = if (lvl.hasAcidHazards) View.VISIBLE else View.GONE
-            hullPct.text = "${a.hullIntegrity.toInt()}%"
-            hullPct.setTextColor(if (a.hullIntegrity < 40f) Pal.rose400 else Pal.lime300)
-            hullLabel.setTextColor(if (a.sim.acidSpills.isNotEmpty()) Pal.lime300 else Pal.slate300)
-            hullIcon.imageTintList = android.content.res.ColorStateList.valueOf(
-                if (a.sim.acidSpills.isNotEmpty()) Pal.lime300 else Pal.slate300
-            )
-            hullBar.progress = a.hullIntegrity
-            hullBar.fillColor = when {
-                a.hullIntegrity < 35f -> Pal.rose500
-                a.sim.acidSpills.isNotEmpty() -> Pal.lime400
-                else -> Pal.emerald400
+            hullCard.visibility = if (lvl.hasAcidHazards) View.VISIBLE else View.GONE
+            if (lvl.hasAcidHazards) {
+                hullPct.text = a.getString(R.string.hull_short_fmt, a.hullIntegrity.toInt())
+                hullPct.setTextColor(if (a.hullIntegrity < 40f) Pal.rose400 else Pal.lime300)
+                hullLabel.setTextColor(if (a.sim.acidSpills.isNotEmpty()) Pal.lime300 else Pal.slate300)
+                hullIcon.imageTintList = ColorStateList.valueOf(
+                    if (a.sim.acidSpills.isNotEmpty()) Pal.lime300 else Pal.slate300
+                )
+                hullBar.progress = a.hullIntegrity
+                hullBar.fillColor = when {
+                    a.hullIntegrity < 35f -> Pal.rose500
+                    a.sim.acidSpills.isNotEmpty() -> Pal.lime400
+                    else -> Pal.emerald400
+                }
             }
 
             fillObjectives(a, objectives)
 
-            // tool selector look
             rotateSel.background = Ui.roundedBg(
                 a,
                 if (a.toolMode == ToolMode.ROTATE) Pal.amber500 else Color.TRANSPARENT,
-                6f
+                18f
             )
             invertSel.background = Ui.roundedBg(
                 a,
                 if (a.toolMode == ToolMode.INVERT) Pal.sky500 else Color.TRANSPARENT,
-                6f
+                18f
             )
             fillSegment(rotateSel, R.drawable.ic_rotate_cw, a.getString(R.string.btn_rotate))
             fillSegment(invertSel, R.drawable.ic_arrow_left_right, a.getString(R.string.btn_invert))
-            val rotateText = rotateSel.getChildAt(2) as? TextView
-            rotateText?.setTextColor(if (a.toolMode == ToolMode.ROTATE) Pal.slate950 else Pal.slate400)
-            val invertText = invertSel.getChildAt(2) as? TextView
-            invertText?.setTextColor(if (a.toolMode == ToolMode.INVERT) Pal.slate950 else Pal.slate400)
-            (rotateSel.getChildAt(0) as? ImageView)?.imageTintList =
-                android.content.res.ColorStateList.valueOf(if (a.toolMode == ToolMode.ROTATE) Pal.slate950 else Pal.slate400)
-            (invertSel.getChildAt(0) as? ImageView)?.imageTintList =
-                android.content.res.ColorStateList.valueOf(if (a.toolMode == ToolMode.INVERT) Pal.slate950 else Pal.slate400)
+            (rotateSel.getChildAt(2) as? TextView)?.setTextColor(
+                if (a.toolMode == ToolMode.ROTATE) Pal.slate950 else Pal.slate400
+            )
+            (invertSel.getChildAt(2) as? TextView)?.setTextColor(
+                if (a.toolMode == ToolMode.INVERT) Pal.slate950 else Pal.slate400
+            )
+            (rotateSel.getChildAt(0) as? ImageView)?.imageTintList = ColorStateList.valueOf(
+                if (a.toolMode == ToolMode.ROTATE) Pal.slate950 else Pal.slate400
+            )
+            (invertSel.getChildAt(0) as? ImageView)?.imageTintList = ColorStateList.valueOf(
+                if (a.toolMode == ToolMode.INVERT) Pal.slate950 else Pal.slate400
+            )
 
             undo.alpha = if (a.history.isEmpty()) 0.4f else 1f
             undo.isEnabled = a.history.isNotEmpty()
@@ -738,28 +1050,29 @@ class PlayScreen(val game: MainActivity) : LinearLayout(game) {
             valve.setBackground(
                 Ui.roundedBg(
                     a,
-                    if (a.flowEnabled) Color.argb(128, 8, 47, 73) else Pal.slate900,
-                    8f,
-                    if (a.flowEnabled) Color.argb(128, 14, 165, 233) else Pal.slate700
+                    if (a.flowEnabled) Color.argb(120, 8, 47, 73) else Pal.glass2,
+                    24f,
+                    if (a.flowEnabled) Color.argb(140, 14, 165, 233) else Color.argb(90, 148, 163, 184),
+                    1.5f
                 )
             )
             (valve.getChildAt(2) as? TextView)?.text =
                 a.getString(if (a.flowEnabled) R.string.valve_open else R.string.valve_closed)
             (valve.getChildAt(2) as? TextView)?.setTextColor(if (a.flowEnabled) Pal.sky200 else Pal.slate200)
 
-            themeBtn.text = a.getString(
-                R.string.surface_fmt,
+            soundIcon.setImageResource(if (a.save.muted) R.drawable.ic_volume_x else R.drawable.ic_volume_2)
+            soundIcon.imageTintList = ColorStateList.valueOf(if (a.save.muted) Pal.slate500 else Pal.slate200)
+            hapticsIcon.imageTintList = ColorStateList.valueOf(if (a.save.haptics) Pal.lime300 else Pal.slate500)
+            themeLine.text = a.getString(
+                R.string.surface_short_fmt,
                 a.getString(
                     when (a.save.theme) {
                         SurfaceTheme.VAULT -> R.string.theme_vault
                         SurfaceTheme.BLUEPRINT -> R.string.theme_blueprint
                         SurfaceTheme.TITANIUM -> R.string.theme_titanium
                     }
-                )
+                ).uppercase()
             )
-            soundIcon.setImageResource(if (a.save.muted) R.drawable.ic_volume_x else R.drawable.ic_volume_2)
-            soundLabel.text = a.getString(if (a.save.muted) R.string.muted else R.string.sound)
-            haptics.text = a.getString(R.string.haptics_fmt, a.getString(if (a.save.haptics) R.string.on else R.string.off))
         }
 
         refresh()
@@ -768,16 +1081,15 @@ class PlayScreen(val game: MainActivity) : LinearLayout(game) {
 
     private fun fillObjectives(a: MainActivity, container: LinearLayout) {
         container.removeAllViews()
-        val lvl = a.level
         val sim = a.sim
 
-        fun row(iconRes: Int, iconTint: Int, label: String, labelColor: Int, value: String, valueColor: Int) {
+        fun row(iconRes: Int, iconTint: Int, label: String, value: String, valueColor: Int) {
             val r = Ui.hRow(a)
-            r.setPadding(0, d(a, 4f), 0, 0)
+            r.setPadding(0, d(a, 7f), 0, 0)
             val left = Ui.hRow(a)
-            left.addView(Ui.icon(a, iconRes, 14f, iconTint))
-            left.addView(Ui.spacer(a, 6, 0))
-            left.addView(Ui.text(a, label, 12f, labelColor, Fonts.sans(a)))
+            left.addView(Ui.icon(a, iconRes, 15f, iconTint))
+            left.addView(Ui.spacer(a, 7, 0))
+            left.addView(Ui.text(a, label, 12f, Pal.slate300, Fonts.sans(a)))
             r.addView(left, LinearLayout.LayoutParams(0, WRAP, 1f))
             r.addView(Ui.text(a, value, 11f, valueColor, Fonts.mono(a), bold = true))
             container.addView(r)
@@ -789,7 +1101,6 @@ class PlayScreen(val game: MainActivity) : LinearLayout(game) {
             R.drawable.ic_droplets,
             if (sim.allDrainsSatisfied) Pal.emerald400 else Pal.sky400,
             a.getString(R.string.objective_drains),
-            Pal.slate300,
             "$sealed/$active " + a.getString(if (sim.allDrainsSatisfied) R.string.state_sealed else R.string.state_open),
             if (sim.allDrainsSatisfied) Pal.emerald400 else Pal.slate200
         )
@@ -799,7 +1110,6 @@ class PlayScreen(val game: MainActivity) : LinearLayout(game) {
                 R.drawable.ic_wind,
                 if (sim.allTurbinesSatisfied) Pal.emerald400 else Pal.amber400,
                 a.getString(R.string.objective_turbines),
-                Pal.slate300,
                 "${sim.turbinesPowered}/${sim.turbinesTotal} " + a.getString(if (sim.allTurbinesSatisfied) R.string.state_active else R.string.state_idle),
                 if (sim.allTurbinesSatisfied) Pal.emerald400 else Pal.slate200
             )
@@ -808,27 +1118,27 @@ class PlayScreen(val game: MainActivity) : LinearLayout(game) {
         if (sim.acidSpills.isNotEmpty()) {
             row(
                 R.drawable.ic_flame, Pal.lime400,
-                a.getString(R.string.objective_acid), Pal.slate300,
+                a.getString(R.string.objective_acid),
                 a.getString(R.string.state_corroding_fmt, sim.acidSpills.size), Pal.lime400
             )
         } else if (sim.leaks.isEmpty()) {
             row(
                 R.drawable.ic_check_circle_2, Pal.emerald400,
-                a.getString(R.string.objective_leaks), Pal.slate300,
+                a.getString(R.string.objective_leaks),
                 a.getString(R.string.state_clear), Pal.emerald400
             )
         } else {
             row(
                 R.drawable.ic_alert_triangle, Pal.rose400,
-                a.getString(R.string.objective_leaks), Pal.slate300,
+                a.getString(R.string.objective_leaks),
                 a.getString(R.string.state_spraying_fmt, sim.leaks.size), Pal.rose400
             )
         }
 
-        if (lvl.sources.any { it.fluid == FluidType.AMBER } && sim.mixingCells.isNotEmpty()) {
+        if (a.level.sources.any { it.fluid == FluidType.AMBER } && sim.mixingCells.isNotEmpty()) {
             row(
                 R.drawable.ic_alert_triangle, Pal.fuchsia400,
-                a.getString(R.string.objective_mixing), Pal.fuchsia300,
+                a.getString(R.string.objective_mixing),
                 a.getString(R.string.state_fault_fmt, sim.mixingCells.size), Pal.fuchsia400
             )
         }
@@ -852,39 +1162,59 @@ class PlayScreen(val game: MainActivity) : LinearLayout(game) {
     fun openHudPanel() {
         val a = game
         val overlay = FrameLayout(a).apply {
-            setBackgroundColor(Color.argb(209, 6, 15, 28))
+            setBackgroundColor(Color.argb(200, 3, 8, 16))
             isClickable = true
             setOnClickListener { closeHudPanel() }
         }
-        val card = LinearLayout(a).apply {
+        val cardView = LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL
-            background = Ui.roundedBg(a, Pal.rail, 16f, Pal.slate700)
+            background = Ui.roundedBg(a, Pal.bgDeep, 26f, Color.argb(90, 148, 163, 184), 1f)
             isClickable = true
         }
+
+        val handleWrap = FrameLayout(a).apply { setPadding(0, d(a, 10f), 0, d(a, 2f)) }
+        handleWrap.addView(
+            View(a).apply { setBackgroundColor(Color.argb(130, 148, 163, 184)) },
+            FrameLayout.LayoutParams(d(a, 44f), d(a, 4f), Gravity.CENTER)
+        )
+        cardView.addView(handleWrap, LinearLayout.LayoutParams(MATCH, WRAP))
+
         val headerRow = Ui.hRow(a)
-        headerRow.setPadding(d(a, 18f), d(a, 12f), d(a, 12f), d(a, 4f))
+        headerRow.setPadding(d(a, 18f), d(a, 4f), d(a, 12f), d(a, 4f))
         headerRow.addView(
-            Ui.text(a, a.getString(R.string.hud_panel_title), 16f, Pal.slate50, Fonts.display(a), bold = true),
+            Ui.text(a, a.getString(R.string.hud_hardware), 11f, Pal.amber300, Fonts.mono(a), bold = true).apply {
+                letterSpacing = 0.24f
+            },
             LinearLayout.LayoutParams(0, WRAP, 1f)
         )
-        headerRow.addView(Ui.icon(a, R.drawable.ic_x, 20f, Pal.slate400).apply {
-            isClickable = true
-            setOnClickListener { closeHudPanel() }
-        })
-        card.addView(headerRow)
-        card.addView(Ui.divider(a, Pal.slate800))
+        headerRow.addView(
+            Ui.circleButton(a, R.drawable.ic_x, 40f, Pal.glass, Pal.slate200, stroke = Color.argb(80, 148, 163, 184)) {
+                closeHudPanel()
+            }.apply { contentDescription = a.getString(R.string.guide_close) }
+        )
+        cardView.addView(headerRow)
 
         panelRefreshers = mutableListOf()
         val rail = makeRail(embedded = true)
-        val scroller = ScrollView(a).apply { addView(rail) }
-        card.addView(scroller, LinearLayout.LayoutParams(MATCH, 0, 1f))
+        val scroller = ScrollView(a).apply {
+            isClickable = true
+            addView(rail)
+        }
+        cardView.addView(scroller, LinearLayout.LayoutParams(MATCH, 0, 1f))
 
-        overlay.addView(card, FrameLayout.LayoutParams(MATCH, (a.resources.displayMetrics.heightPixels * 0.78f).toInt()).apply {
-            gravity = Gravity.BOTTOM
-        })
+        overlay.addView(
+            cardView,
+            FrameLayout.LayoutParams(MATCH, (a.resources.displayMetrics.heightPixels * 0.84f).toInt()).apply {
+                gravity = Gravity.BOTTOM
+            }
+        )
         a.overlayHost.addView(overlay, FrameLayout.LayoutParams(MATCH, MATCH))
         a.hudPanel = overlay
-        Ui.animatePanelIn(card)
+
+        cardView.translationY = d(a, 48f).toFloat()
+        cardView.alpha = 0f
+        cardView.animate().translationY(0f).alpha(1f).setDuration(230)
+            .setInterpolator(DecelerateInterpolator()).start()
         refresh()
     }
 
@@ -898,180 +1228,181 @@ class PlayScreen(val game: MainActivity) : LinearLayout(game) {
 
 // ---------------------------------------------------------------------------- overlays
 
+private fun statTile(a: MainActivity, value: String, label: String, valueColor: Int = Pal.slate100): LinearLayout {
+    val col = LinearLayout(a).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        background = Ui.roundedBg(a, Color.argb(170, 18, 38, 63), 14f, Color.argb(60, 148, 163, 184), 1f)
+        setPadding(d(a, 8f), d(a, 10f), d(a, 8f), d(a, 10f))
+    }
+    col.addView(Ui.text(a, value, 18f, valueColor, Fonts.mono(a), bold = true).apply { gravity = Gravity.CENTER })
+    col.addView(Ui.text(a, label.uppercase(), 9f, Pal.slate400, Fonts.sans(a), bold = true).apply {
+        letterSpacing = 0.12f
+        gravity = Gravity.CENTER
+        setPadding(0, d(a, 3f), 0, 0)
+    })
+    return col
+}
+
+private fun overlayCard(a: MainActivity, fill: Int = Pal.dialog, stroke: Int = Color.argb(110, 245, 158, 11)): LinearLayout =
+    LinearLayout(a).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER_HORIZONTAL
+        background = Ui.roundedBg(a, fill, 26f, stroke, 1.5f)
+        setPadding(d(a, 22f), d(a, 22f), d(a, 22f), d(a, 22f))
+        elevation = d(a, 12f).toFloat()
+    }
+
+private fun addModal(a: MainActivity, overlay: FrameLayout, cardView: LinearLayout, maxWidth: Float = 420f) {
+    val screenWidthDp = Ui.widthDp(a)
+    val widthPx = d(a, min(screenWidthDp - 32f, maxWidth))
+    overlay.addView(cardView, FrameLayout.LayoutParams(widthPx, WRAP).apply { gravity = Gravity.CENTER })
+    a.overlayHost.addView(overlay, FrameLayout.LayoutParams(MATCH, MATCH))
+    Ui.animatePanelIn(cardView)
+}
+
 private fun overlayScrim(a: MainActivity, alpha: Int): FrameLayout =
     FrameLayout(a).apply {
-        setBackgroundColor(Color.argb(alpha, 6, 15, 28))
+        setBackgroundColor(Color.argb(alpha, 3, 8, 16))
         isClickable = true
     }
 
-private fun modalCard(a: MainActivity, maxWidthDp: Float = 420f): LinearLayout {
-    return LinearLayout(a).apply {
-        orientation = LinearLayout.VERTICAL
-        background = Ui.roundedBg(a, Pal.dialog, 16f, Pal.slate700)
-        setPadding(d(a, 22f), d(a, 22f), d(a, 22f), d(a, 22f))
-    }
-}
-
-private fun addCenteredOverlay(a: MainActivity, overlay: FrameLayout, card: LinearLayout) {
-    val screenWidthDp = Ui.widthDp(a)
-    val widthPx = d(a, min(screenWidthDp - 32f, 420f))
-    overlay.addView(card, FrameLayout.LayoutParams(widthPx, WRAP).apply { gravity = Gravity.CENTER })
-    a.overlayHost.addView(overlay, FrameLayout.LayoutParams(MATCH, MATCH))
-    Ui.animatePanelIn(card)
-}
-
 fun buildSummaryOverlay(a: MainActivity): View {
     val summary = a.summary ?: return View(a)
-    val overlay = overlayScrim(a, 199)
-    val card = modalCard(a)
+    val overlay = overlayScrim(a, 214)
+    val cardView = overlayCard(a)
 
-    card.addView(
+    cardView.addView(
+        Ui.text(
+            a, a.getString(R.string.summary_sealed_tag), 10f, Pal.emerald300,
+            Fonts.mono(a), bold = true
+        ).apply { letterSpacing = 0.24f }
+    )
+    cardView.addView(
         Ui.text(
             a, a.getString(R.string.summary_sealed_fmt, Ui.fmtXp(summary.scoreEarned)),
             11f, Pal.emerald400, Fonts.mono(a)
-        )
+        ).apply { setPadding(0, d(a, 4f), 0, 0) }
     )
-    card.addView(
-        Ui.text(a, a.level.name, 28f, Pal.slate50, Fonts.display(a), bold = true).apply {
-            setPadding(0, d(a, 6f), 0, 0)
+    cardView.addView(
+        Ui.text(a, a.level.name, 26f, Pal.slate50, Fonts.display(a), bold = true).apply {
+            setPadding(0, d(a, 8f), 0, 0)
+            gravity = Gravity.CENTER
         }
     )
 
     val stars = Ui.hRow(a)
     stars.gravity = Gravity.CENTER
-    stars.setPadding(0, d(a, 18f), 0, 0)
+    stars.setPadding(0, d(a, 16f), 0, 0)
     for (s in 1..3) {
-        val star = Ui.starIcon(a, summary.stars >= s, 40f)
-        if (s > 1) star.layoutParams = (star.layoutParams as LinearLayout.LayoutParams).apply { marginStart = d(a, 10f) }
-        if (summary.stars >= s) {
-            star.alpha = 0f
-            star.scaleX = 0.4f
-            star.scaleY = 0.4f
-            star.rotation = -18f
-            star.animate().alpha(1f).scaleX(1f).scaleY(1f).rotation(0f)
-                .setStartDelay(s * 95L).setDuration(420)
-                .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
-        }
+        val star = Ui.starIcon(a, summary.stars >= s, 44f)
+        if (s > 1) star.layoutParams = (star.layoutParams as LinearLayout.LayoutParams).apply { marginStart = d(a, 12f) }
         stars.addView(star)
+        if (summary.stars >= s) Ui.popIn(star, s * 90L)
     }
-    card.addView(stars)
+    cardView.addView(stars)
 
     val stats = Ui.hRow(a)
-    stats.setPadding(0, d(a, 16f), 0, d(a, 16f))
-    fun stat(value: String, label: String, valueColor: Int) {
-        val col = LinearLayout(a).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-        }
-        col.addView(Ui.text(a, value, 20f, valueColor, Fonts.mono(a), bold = true))
-        col.addView(Ui.text(a, label, 11f, Pal.slate400, Fonts.sans(a)))
-        stats.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
-    }
-    stat(summary.moves.toString(), a.getString(R.string.label_moves), Pal.slate100)
-    stat(summary.par.toString(), a.getString(R.string.label_par), Pal.amber300)
-    stat(Ui.fmtTime(summary.timeSec), a.getString(R.string.label_time), Pal.slate100)
-    card.addView(stats)
+    stats.setPadding(0, d(a, 16f), 0, 0)
+    stats.addView(statTile(a, summary.moves.toString(), a.getString(R.string.label_moves)), LinearLayout.LayoutParams(0, WRAP, 1f))
+    stats.addView(Ui.spacer(a, 8, 0))
+    stats.addView(statTile(a, summary.par.toString(), a.getString(R.string.label_par), Pal.amber300), LinearLayout.LayoutParams(0, WRAP, 1f))
+    stats.addView(Ui.spacer(a, 8, 0))
+    stats.addView(statTile(a, Ui.fmtTime(summary.timeSec), a.getString(R.string.label_time)), LinearLayout.LayoutParams(0, WRAP, 1f))
+    cardView.addView(stats)
 
     if (summary.unlockedAwards.isNotEmpty()) {
-        card.addView(
+        cardView.addView(
             Ui.text(
                 a,
                 a.getString(R.string.medal_unlocked_fmt, summary.unlockedAwards.joinToString(" · ") { it.title }),
                 11f, Pal.amber300, Fonts.sans(a)
-            ).apply { setPadding(0, d(a, 8f), 0, 0) }
+            ).apply { setPadding(0, d(a, 12f), 0, 0); gravity = Gravity.CENTER }
         )
     }
 
-    val actions = Ui.hRow(a)
-    actions.gravity = Gravity.CENTER
-    actions.setPadding(0, d(a, 18f), 0, 0)
-    actions.addView(
-        Ui.button(a, a.getString(R.string.btn_replay), Pal.slate900, Pal.slate200, R.drawable.ic_refresh_cw, stroke = Pal.slate700, sizeSp = 12f) {
-            a.resetLevel()
-        }
-    )
-    actions.addView(Ui.spacer(a, 10, 0))
+    val nextLabel: Int
+    val nextAction: () -> Unit
     when {
-        a.level.isProcedural && !a.level.isDaily -> actions.addView(
-            Ui.button(a, a.getString(R.string.btn_next_chamber), Pal.amber500, Pal.slate950, R.drawable.ic_arrow_right, sizeSp = 12f) {
-                a.startEndless(a.level.difficulty)
-            }
-        )
-
-        a.nextCampaignExists() -> actions.addView(
-            Ui.button(a, a.getString(R.string.btn_next_level), Pal.amber500, Pal.slate950, R.drawable.ic_arrow_right, sizeSp = 12f) {
-                a.startCampaign(a.level.id + 1)
-            }
-        )
-
-        else -> actions.addView(
-            Ui.button(a, a.getString(R.string.btn_all_levels), Pal.amber500, Pal.slate950, R.drawable.ic_arrow_right, sizeSp = 12f) {
-                a.goLevelSelect()
-            }
-        )
+        a.level.isProcedural && !a.level.isDaily -> {
+            nextLabel = R.string.btn_next_chamber_caps
+            nextAction = { a.startEndless(a.level.difficulty) }
+        }
+        a.nextCampaignExists() -> {
+            nextLabel = R.string.btn_next_level_caps
+            nextAction = { a.startCampaign(a.level.id + 1) }
+        }
+        else -> {
+            nextLabel = R.string.btn_all_levels_caps
+            nextAction = { a.goLevelSelect() }
+        }
     }
-    card.addView(actions)
+    cardView.addView(
+        Ui.primaryButton(a, a.getString(nextLabel), R.drawable.ic_arrow_right) { nextAction() },
+        LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = d(a, 18f) }
+    )
+    cardView.addView(
+        Ui.secondaryButton(a, a.getString(R.string.btn_replay_caps), R.drawable.ic_refresh_cw) { a.resetLevel() },
+        LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = d(a, 9f) }
+    )
 
-    addCenteredOverlay(a, overlay, card)
+    addModal(a, overlay, cardView)
     return overlay
 }
 
 fun buildBreachOverlay(a: MainActivity): View {
     val overlay = overlayScrim(a, 224)
-    val card = LinearLayout(a).apply {
-        orientation = LinearLayout.VERTICAL
-        background = Ui.roundedBg(a, Pal.dialogBreach, 16f, Color.argb(115, 163, 230, 53))
-        setPadding(d(a, 22f), d(a, 22f), d(a, 22f), d(a, 22f))
-    }
-    card.addView(Ui.text(a, a.getString(R.string.breach_tag), 11f, Pal.lime400, Fonts.mono(a), bold = true))
-    card.addView(
-        Ui.text(a, a.getString(R.string.breach_title), 26f, Pal.slate50, Fonts.display(a), bold = true).apply {
-            setPadding(0, d(a, 6f), 0, 0)
+    val cardView = overlayCard(a, Pal.dialogBreach, Color.argb(130, 163, 230, 53))
+    cardView.addView(
+        Ui.text(a, a.getString(R.string.breach_tag), 10f, Pal.lime400, Fonts.mono(a), bold = true).apply {
+            letterSpacing = 0.2f
         }
     )
-    card.addView(
+    cardView.addView(
+        Ui.text(a, a.getString(R.string.breach_title), 26f, Pal.slate50, Fonts.display(a), bold = true).apply {
+            setPadding(0, d(a, 8f), 0, 0)
+            gravity = Gravity.CENTER
+        }
+    )
+    cardView.addView(
         Ui.text(a, a.getString(R.string.breach_body), 12f, Pal.slate300, Fonts.sans(a)).apply {
             setLineSpacing(d(a, 3f).toFloat(), 1.1f)
             setPadding(0, d(a, 10f), 0, 0)
         }
     )
-    val actions = Ui.hRow(a)
-    actions.gravity = Gravity.CENTER
-    actions.setPadding(0, d(a, 20f), 0, 0)
-    actions.addView(
-        Ui.button(a, a.getString(R.string.btn_levels), Pal.slate900, Pal.slate200, stroke = Pal.slate700, sizeSp = 12f) {
-            a.goLevelSelect()
-        }
-    )
-    actions.addView(Ui.spacer(a, 10, 0))
-    actions.addView(
-        Ui.button(a, a.getString(R.string.btn_retry_chamber), Pal.lime400, Pal.slate950, R.drawable.ic_refresh_cw, sizeSp = 12f) {
+    cardView.addView(
+        Ui.primaryButton(a, a.getString(R.string.btn_retry_caps), R.drawable.ic_refresh_cw, Ui.LIME_GRADIENT) {
             a.resetLevel()
-        }
+        },
+        LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = d(a, 18f) }
     )
-    card.addView(actions)
+    cardView.addView(
+        Ui.secondaryButton(a, a.getString(R.string.btn_levels_caps), R.drawable.ic_book_open) { a.goLevelSelect() },
+        LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = d(a, 9f) }
+    )
 
-    addCenteredOverlay(a, overlay, card)
+    addModal(a, overlay, cardView, 440f)
     return overlay
 }
 
 fun buildGuideOverlay(a: MainActivity): View {
-    val overlay = overlayScrim(a, 209)
+    val overlay = overlayScrim(a, 214)
     overlay.setOnClickListener { a.showGuide = false; a.renderOverlays() }
-    val card = modalCard(a)
+    val cardView = overlayCard(a, Pal.dialogAlt, Color.argb(80, 148, 163, 184))
 
     val headerRow = Ui.hRow(a)
     headerRow.addView(
         Ui.text(a, a.getString(R.string.guide_title), 20f, Pal.slate50, Fonts.display(a), bold = true),
         LinearLayout.LayoutParams(0, WRAP, 1f)
     )
-    headerRow.addView(Ui.icon(a, R.drawable.ic_x, 20f, Pal.slate400).apply {
-        contentDescription = a.getString(R.string.close_guide)
-        isClickable = true
-        setOnClickListener { a.showGuide = false; a.renderOverlays() }
-    })
-    card.addView(headerRow)
-    card.addView(Ui.divider(a).apply { setPadding(0, d(a, 10f), 0, 0) })
+    headerRow.addView(
+        Ui.circleButton(a, R.drawable.ic_x, 40f, Pal.glass, Pal.slate200, stroke = Color.argb(80, 148, 163, 184)) {
+            a.showGuide = false
+            a.renderOverlays()
+        }.apply { contentDescription = a.getString(R.string.close_guide) }
+    )
+    cardView.addView(headerRow)
+    cardView.addView(Ui.divider(a).apply { setPadding(0, d(a, 10f), 0, 0) })
 
     fun guideBlock(iconRes: Int, iconTint: Int, title: String, body: String, titleColor: Int) {
         val block = LinearLayout(a).apply {
@@ -1079,15 +1410,15 @@ fun buildGuideOverlay(a: MainActivity): View {
             setPadding(0, d(a, 12f), 0, 0)
         }
         val row = Ui.hRow(a)
-        row.addView(Ui.icon(a, iconRes, 14f, iconTint))
-        row.addView(Ui.spacer(a, 6, 0))
+        row.addView(Ui.icon(a, iconRes, 15f, iconTint))
+        row.addView(Ui.spacer(a, 7, 0))
         row.addView(Ui.text(a, title, 12f, titleColor, Fonts.sans(a), bold = true))
         block.addView(row)
         block.addView(Ui.text(a, body, 11f, Pal.slate400, Fonts.sans(a)).apply {
             setLineSpacing(d(a, 3f).toFloat(), 1.1f)
             setPadding(0, d(a, 4f), 0, 0)
         })
-        card.addView(block)
+        cardView.addView(block)
     }
 
     guideBlock(R.drawable.ic_arrow_left_right, Pal.sky300, a.getString(R.string.guide_invert_title), a.getString(R.string.guide_invert_body), Pal.sky300)
@@ -1097,21 +1428,20 @@ fun buildGuideOverlay(a: MainActivity): View {
     guideBlock(R.drawable.ic_lock, Pal.slate400, a.getString(R.string.guide_anchor_title), a.getString(R.string.guide_anchor_body), Pal.slate100)
     guideBlock(R.drawable.ic_droplets, Pal.emerald400, a.getString(R.string.guide_flow_title), a.getString(R.string.guide_flow_body), Pal.emerald300)
 
-    val closeRow = Ui.hRow(a)
-    closeRow.gravity = Gravity.END
-    closeRow.setPadding(0, d(a, 16f), 0, 0)
-    closeRow.addView(Ui.button(a, a.getString(R.string.guide_close), Pal.amber500, Pal.slate950, sizeSp = 11f, padH = 18f, padV = 8f) {
-        a.showGuide = false; a.renderOverlays()
-    })
-    card.addView(closeRow)
+    cardView.addView(
+        Ui.primaryButton(a, a.getString(R.string.guide_close)) {
+            a.showGuide = false
+            a.renderOverlays()
+        },
+        LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = d(a, 16f) }
+    )
 
     val scroll = ScrollView(a).apply {
         isClickable = true
-        addView(card)
+        addView(cardView)
     }
-    val screenWidthDp = Ui.widthDp(a)
-    val widthPx = d(a, min(screenWidthDp - 32f, 620f))
-    val heightPx = (a.resources.displayMetrics.heightPixels * 0.82f).toInt()
+    val widthPx = d(a, min(Ui.widthDp(a) - 32f, 620f))
+    val heightPx = (a.resources.displayMetrics.heightPixels * 0.84f).toInt()
     overlay.addView(scroll, FrameLayout.LayoutParams(widthPx, heightPx).apply { gravity = Gravity.CENTER })
     a.overlayHost.addView(overlay, FrameLayout.LayoutParams(MATCH, MATCH))
     Ui.animatePanelIn(scroll)
@@ -1119,9 +1449,9 @@ fun buildGuideOverlay(a: MainActivity): View {
 }
 
 fun buildAwardsOverlay(a: MainActivity): View {
-    val overlay = overlayScrim(a, 209)
+    val overlay = overlayScrim(a, 214)
     overlay.setOnClickListener { a.showAwards = false; a.renderOverlays() }
-    val card = modalCard(a)
+    val cardView = overlayCard(a, Pal.dialogAlt, Color.argb(80, 148, 163, 184))
 
     val headerRow = Ui.hRow(a)
     val headCol = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
@@ -1134,36 +1464,42 @@ fun buildAwardsOverlay(a: MainActivity): View {
         )
     )
     headerRow.addView(headCol, LinearLayout.LayoutParams(0, WRAP, 1f))
-    headerRow.addView(Ui.icon(a, R.drawable.ic_x, 20f, Pal.slate400).apply {
-        contentDescription = a.getString(R.string.close_medals)
-        isClickable = true
-        setOnClickListener { a.showAwards = false; a.renderOverlays() }
-    })
-    card.addView(headerRow)
-    card.addView(Ui.divider(a).apply { setPadding(0, d(a, 10f), 0, 0) })
+    headerRow.addView(
+        Ui.circleButton(a, R.drawable.ic_x, 40f, Pal.glass, Pal.slate200, stroke = Color.argb(80, 148, 163, 184)) {
+            a.showAwards = false
+            a.renderOverlays()
+        }.apply { contentDescription = a.getString(R.string.close_medals) }
+    )
+    cardView.addView(headerRow)
+    cardView.addView(Ui.divider(a).apply { setPadding(0, d(a, 10f), 0, 0) })
 
     for (achievement in Storage.ACHIEVEMENTS) {
         val unlocked = a.save.achievements.contains(achievement.id)
         val row = Ui.hRow(a)
         row.setPadding(0, d(a, 10f), 0, d(a, 10f))
+        row.addView(Ui.icon(a, R.drawable.ic_award, 16f, if (unlocked) Pal.amber300 else Pal.slate700))
+        row.addView(Ui.spacer(a, 8, 0))
         val col = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
         col.addView(Ui.text(a, achievement.title, 12f, if (unlocked) Pal.amber300 else Pal.slate500, Fonts.sans(a), bold = true))
         col.addView(Ui.text(a, achievement.description, 11f, Pal.slate400, Fonts.sans(a)))
         row.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
         row.addView(
-            Ui.text(a, a.getString(if (unlocked) R.string.earned else R.string.locked), 11f,
-                if (unlocked) Pal.emerald400 else Pal.slate600, Fonts.mono(a))
+            infoChip(
+                a,
+                a.getString(if (unlocked) R.string.earned else R.string.locked),
+                if (unlocked) R.drawable.ic_check_circle_2 else R.drawable.ic_lock,
+                if (unlocked) Pal.emerald400 else Pal.slate600
+            )
         )
-        card.addView(row)
+        cardView.addView(row)
     }
 
     val scroll = ScrollView(a).apply {
         isClickable = true
-        addView(card)
+        addView(cardView)
     }
-    val screenWidthDp = Ui.widthDp(a)
-    val widthPx = d(a, min(screenWidthDp - 32f, 520f))
-    val heightPx = (a.resources.displayMetrics.heightPixels * 0.82f).toInt()
+    val widthPx = d(a, min(Ui.widthDp(a) - 32f, 540f))
+    val heightPx = (a.resources.displayMetrics.heightPixels * 0.84f).toInt()
     overlay.addView(scroll, FrameLayout.LayoutParams(widthPx, heightPx).apply { gravity = Gravity.CENTER })
     a.overlayHost.addView(overlay, FrameLayout.LayoutParams(MATCH, MATCH))
     Ui.animatePanelIn(scroll)

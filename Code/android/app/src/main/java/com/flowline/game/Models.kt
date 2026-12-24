@@ -128,7 +128,7 @@ class LevelRecord(
 
 class SaveData(
     var completed: MutableMap<Int, LevelRecord> = mutableMapOf(),
-    var highestUnlocked: Int = 16,
+    var highestUnlocked: Int = 1,
     var endlessCleared: Int = 0,
     var totalScore: Int = 0,
     var dailyCompletedKey: String? = null,

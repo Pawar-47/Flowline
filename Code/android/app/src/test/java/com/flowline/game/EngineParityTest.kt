@@ -285,6 +285,60 @@ class EngineParityTest {
     }
 
     @Test
+    fun ladderChambersAreDeterministicAndSolvable() {
+        for (id in 17..44) {
+            val a = Levels.generateLadderLevel(id)
+            val b = Levels.generateLadderLevel(id)
+            assertEquals(id, a.id)
+            assertEquals(id.toString(), a.code)
+            assertFalse(a.isProcedural)
+            assertEquals(a.rows, b.rows)
+            assertEquals(a.cols, b.cols)
+            assertEquals(a.parMoves, b.parMoves)
+            for (r in 0 until a.rows) {
+                for (c in 0 until a.cols) {
+                    assertEquals(a.tiles[r][c].kind, b.tiles[r][c].kind)
+                    assertEquals(a.tiles[r][c].rot, b.tiles[r][c].rot)
+                    assertEquals(a.tiles[r][c].inverted, b.tiles[r][c].inverted)
+                }
+            }
+            val solved = Levels.buildSolvedTilesFromLevel(a)
+            val res = PipeLogic.simulate(a, solved, true)
+            assertTrue("ladder $id must be won from solved", res.isWon)
+            assertTrue("ladder $id par", a.parMoves >= 8)
+            assertTrue("ladder $id stars", a.star2Moves > a.parMoves)
+        }
+    }
+
+    @Test
+    fun ladderRampsUpAfterTheCampaign() {
+        val l17 = Levels.getLevel(17)
+        val l21 = Levels.getLevel(21)
+        val l30 = Levels.getLevel(30)
+        val l45 = Levels.getLevel(45)
+        assertEquals("Hard", l17.difficulty)
+        assertEquals("Master", l21.difficulty)
+        assertEquals("Expert", l30.difficulty)
+        assertEquals("Nightmare", l45.difficulty)
+        assertTrue(l30.sources.size >= 2)
+        assertTrue(l45.rows >= l30.rows)
+        assertTrue(l45.rows * l45.cols > l17.rows * l17.cols)
+        assertTrue(l45.parMoves >= l17.parMoves)
+    }
+
+    @Test
+    fun getLevelServesCampaignThenEndlessLadder() {
+        val l1 = Levels.getLevel(1)
+        val l16 = Levels.getLevel(16)
+        val l17 = Levels.getLevel(17)
+        assertEquals("01", l1.code)
+        assertEquals("16", l16.code)
+        assertEquals("17", l17.code)
+        assertTrue(Levels.isLadder(17))
+        assertFalse(Levels.isLadder(16))
+    }
+
+    @Test
     fun tokenParserMatchesWebShorthand() {
         val straight = Levels.parseCellToken("V")
         assertEquals(PipeKind.STRAIGHT, straight.kind)

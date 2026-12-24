@@ -11,6 +11,9 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -74,6 +77,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         save = Storage.load(this)
         audio = AudioSynth(this).apply {
             muted = save.muted
@@ -81,15 +85,24 @@ class MainActivity : AppCompatActivity() {
         }
         flowEnabled = save.liveFlow
 
-        root = FrameLayout(this).apply { setBackgroundColor(Pal.bg) }
+        root = FrameLayout(this).apply { setBackgroundColor(Pal.bgDeep) }
         container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Pal.bg)
+            setBackgroundColor(Pal.bgDeep)
         }
         overlayHost = FrameLayout(this)
         root.addView(container, FrameLayout.LayoutParams(MATCH, MATCH))
         root.addView(overlayHost, FrameLayout.LayoutParams(MATCH, MATCH))
+        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            container.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            overlayHost.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
         setContentView(root)
+        ViewCompat.requestApplyInsets(root)
 
         setLevelState(Levels.getCampaignLevel(1))
         screen = GameScreen.TITLE_MENU
@@ -215,7 +228,7 @@ class MainActivity : AppCompatActivity() {
         render()
     }
 
-    fun startCampaign(id: Int = 1) = loadLevel(Levels.getCampaignLevel(id))
+    fun startCampaign(id: Int = 1) = loadLevel(Levels.getLevel(id))
 
     fun startDaily() = loadLevel(Levels.generateDailyLevel(todayKey))
 
@@ -515,5 +528,5 @@ class MainActivity : AppCompatActivity() {
         else -> 1
     }
 
-    fun nextCampaignExists(): Boolean = !level.isProcedural && level.id < Levels.CAMPAIGN_LEVELS.size
+    fun nextCampaignExists(): Boolean = !level.isProcedural
 }

@@ -954,6 +954,406 @@ object Levels {
         )
     }
 
+    // ---------------------------------------------------------------- endless ladder
+
+    private class LadderTier(
+        val difficulty: String,
+        val rows: Int,
+        val cols: Int,
+        val dual: Boolean,
+        val turbines: Int,
+        val checks: Int,
+        val anchors: Int,
+        val acids: Int,
+        val flippers: Int,
+        val coupled: Int,
+        val decoys: Int,
+        val minPar: Int
+    )
+
+    private fun ladderTier(id: Int): LadderTier {
+        val over = id - 17
+        return when {
+            over < 4 -> LadderTier("Hard", 8, 7, false, 4, 2, 2, 5, 3, 1, 0, 10)
+            over < 8 -> LadderTier("Master", 8, 7, false, 4, 2, 2, 6, 3, 2, 1, 13)
+            over < 14 -> LadderTier("Expert", 9, 8, true, 5, 3, 3, 7, 4, 2, 1, 16)
+            over < 22 -> LadderTier("Insane", 9, 8, true, 5, 3, 3, 8, 4, 2, 2, 20)
+            else -> LadderTier("Nightmare", 10, 9, true, 6, 3, 3, 9, 5, 2, 2, 24)
+        }
+    }
+
+    private val LADDER_NAMES = listOf(
+        "Pressure Foundry", "Acid Gallery", "Titanium Gauntlet", "Baffle Maze",
+        "Coolant Crossfire", "Turbine Cathedral", "Corrosion Core", "Hydro Reactor",
+        "Meltdown Grid", "The Deep Vault", "Shattered Manifold", "Cauldron Works"
+    )
+
+    private val ladderCache = HashMap<Int, LevelBlueprint>()
+
+    private fun ladderName(id: Int): String = LADDER_NAMES[Math.floorMod(id - 17, LADDER_NAMES.size)]
+
+    /** Level 1..16 are the handcrafted campaign; 17+ are deterministic endless-ladder chambers. */
+    fun getLevel(id: Int): LevelBlueprint {
+        if (id in 1..CAMPAIGN_LEVELS.size) return getCampaignLevel(id)
+        val cached = ladderCache[id]
+        if (cached != null) return cached.cloneLevel()
+        val generated = generateLadderLevel(id)
+        ladderCache[id] = generated
+        return generated.cloneLevel()
+    }
+
+    fun isLadder(id: Int): Boolean = id > CAMPAIGN_LEVELS.size
+
+    fun generateLadderLevel(id: Int): LevelBlueprint {
+        val tier = ladderTier(id)
+        var attempt = 0
+        while (attempt < 32) {
+            val seed = id * 7919 + attempt * 104729 + 31
+            val rng = Mulberry32(seed)
+            val level = if (tier.dual) tryLadderDual(id, tier, rng, seed) else tryLadderSingle(id, tier, rng, seed)
+            if (level != null) return level
+            attempt++
+        }
+        return fallbackLadder(id, tier)
+    }
+
+    private fun ladderSubtitle(tier: LadderTier): String = when (tier.difficulty) {
+        "Hard" -> "Endless ladder: acid trenches, coupled gears and zero-margin par. Every move counts."
+        "Master" -> "Endless ladder: inverters, a decoy valve and tighter par. One wrong turn sprays."
+        "Expert" -> "Expert ladder: dual fluids crossing an overpass amid bubbling acid. Seal both streams."
+        "Insane" -> "Insane ladder: dense acid fields, twin decoys and dual fluids. Precision only."
+        else -> "Nightmare ladder: the widest manifold, nine acid vats and dual fluids. Good luck."
+    }
+
+    private fun ladderTag(dual: Boolean, acids: Int, coupled: Int, inverters: Boolean): String {
+        val parts = ArrayList<String>()
+        if (dual) parts.add("Dual Fluid")
+        if (acids > 0) parts.add("Acid")
+        if (coupled > 0) parts.add("Coupled Gears")
+        if (inverters) parts.add("Inverters")
+        return if (parts.isEmpty()) "Classic" else parts.joinToString(" + ")
+    }
+
+    private fun countCoupledGroups(tiles: Array<Array<Tile>>): Int {
+        val groups = HashSet<Int>()
+        for (row in tiles) for (t in row) t.coupledGroup?.let { groups.add(it) }
+        return groups.size
+    }
+
+    private fun countAcid(tiles: Array<Array<Tile>>): Int =
+        tiles.sumOf { row -> row.count { it.kind == PipeKind.ACID } }
+
+    private fun applyCoupled(
+        solved: Array<Array<Tile>>,
+        pairs: Int,
+        rng: Mulberry32
+    ): Array<Array<Tile>> {
+        if (pairs <= 0) return solved
+        val byRot = HashMap<Int, MutableList<Pair<Int, Int>>>()
+        for (r in solved.indices) {
+            for (c in solved[r].indices) {
+                val t = solved[r][c]
+                if (t.kind == PipeKind.STRAIGHT && !t.locked && t.coupledGroup == null) {
+                    byRot.getOrPut(t.solvedRot) { mutableListOf() }.add(r to c)
+                }
+            }
+        }
+        val chosen = mutableListOf<Pair<Pair<Int, Int>, Pair<Int, Int>>>()
+        for (rot in intArrayOf(0, 1)) {
+            val list = byRot[rot] ?: continue
+            val pool = list.toMutableList()
+            while (chosen.size < pairs && pool.isNotEmpty()) {
+                val a = pool.removeAt(rng.nextInt(pool.size))
+                if (pool.isEmpty()) break
+                val b = pool.removeAt(rng.nextInt(pool.size))
+                chosen.add(a to b)
+            }
+        }
+        if (chosen.isEmpty()) return solved
+        val out = PipeLogic.cloneTiles(solved)
+        chosen.forEachIndexed { idx, pair ->
+            val a = pair.first
+            val b = pair.second
+            out[a.first][a.second] = out[a.first][a.second].copy(coupledGroup = idx + 1)
+            out[b.first][b.second] = out[b.first][b.second].copy(coupledGroup = idx + 1)
+        }
+        return out
+    }
+
+    private fun buildLadderLevel(
+        id: Int,
+        tier: LadderTier,
+        rows: Int,
+        cols: Int,
+        sources: List<ManifoldValve>,
+        drains: List<ManifoldValve>,
+        tiles: Array<Array<Tile>>,
+        par: Int,
+        dual: Boolean
+    ): LevelBlueprint {
+        val acids = countAcid(tiles)
+        val coupled = countCoupledGroups(tiles)
+        val inverters = tiles.any { row -> row.any { it.kind == PipeKind.FLIPPER || (it.kind == PipeKind.CHECK && it.invertible) } }
+        return LevelBlueprint(
+            id = id,
+            code = id.toString(),
+            name = ladderName(id),
+            subtitle = ladderSubtitle(tier),
+            difficulty = tier.difficulty,
+            mechanicTag = ladderTag(dual, acids, coupled, inverters),
+            rows = rows,
+            cols = cols,
+            sources = sources,
+            drains = drains,
+            tiles = tiles,
+            parMoves = par,
+            star2Moves = max(par + 2, ceil(par * 1.35).toInt()),
+            isProcedural = false,
+            isDaily = false,
+            hasAcidHazards = acids > 0,
+            hasInverters = inverters
+        )
+    }
+
+    private fun tryLadderSingle(id: Int, tier: LadderTier, rng: Mulberry32, seed: Int): LevelBlueprint? {
+        val rows = tier.rows
+        val cols = tier.cols
+        val srcCol = rng.nextInt(cols)
+        val drainCol = rng.nextInt(cols)
+        val sources = mutableListOf(ManifoldValve(srcCol, FluidType.WATER))
+        val drains = mutableListOf(ManifoldValve(drainCol, FluidType.WATER))
+
+        val mainPath = mutableListOf(0 to srcCol)
+        val used = HashSet<Pair<Int, Int>>()
+        used.add(0 to srcCol)
+        var curR = 0
+        var curC = srcCol
+
+        while (curR < rows - 1) {
+            var canGoLeft = curC > 0 && (curR to (curC - 1)) !in used
+            if (canGoLeft && curR == 0) canGoLeft = rng.next() > 0.3
+            var canGoRight = curC < cols - 1 && (curR to (curC + 1)) !in used
+            if (canGoRight && curR == 0) canGoRight = rng.next() > 0.3
+            val roll = rng.next()
+            if (curR < rows - 2 && roll < 0.66 && (canGoLeft || canGoRight)) {
+                val goRight = canGoRight && (!canGoLeft || rng.next() > 0.5)
+                curC = if (goRight) curC + 1 else curC - 1
+            } else {
+                curR++
+            }
+            used.add(curR to curC)
+            mainPath.add(curR to curC)
+        }
+
+        while (curC != drainCol) {
+            curC += if (curC < drainCol) 1 else -1
+            if ((curR to curC) !in used) {
+                used.add(curR to curC)
+                mainPath.add(curR to curC)
+            } else {
+                drains[0].col = curC
+                break
+            }
+        }
+
+        val allPaths = mutableListOf(mainPath)
+
+        if (cols >= 6) {
+            val altDrainCandidates = (0 until cols).filter { c ->
+                abs(c - drains[0].col) >= 2 && ((rows - 1) to c) !in used
+            }
+            if (altDrainCandidates.isNotEmpty()) {
+                val secondDrain = altDrainCandidates[rng.nextInt(altDrainCandidates.size)]
+                val branchStartIdx = max(1, (mainPath.size * 0.3).toInt())
+                var br = mainPath[branchStartIdx].first
+                var bc = mainPath[branchStartIdx].second
+                val bPath = mutableListOf(br to bc)
+                var guard = 0
+                var clean = true
+                while (br < rows - 1 && guard < 40) {
+                    guard++
+                    if (bc != secondDrain && rng.next() < 0.55) {
+                        val nc = bc + if (bc < secondDrain) 1 else -1
+                        if ((br to nc) !in used) {
+                            bc = nc
+                            used.add(br to bc)
+                            bPath.add(br to bc)
+                            continue
+                        }
+                    }
+                    if ((br + 1 to bc) !in used) {
+                        br++
+                        used.add(br to bc)
+                        bPath.add(br to bc)
+                    } else {
+                        clean = false
+                        break
+                    }
+                }
+                if (clean && br == rows - 1) {
+                    drains.add(ManifoldValve(bc, FluidType.WATER))
+                    allPaths.add(bPath)
+                }
+            }
+        }
+
+        val straightCells = mutableListOf<Pair<Int, Int>>()
+        val elbowCells = mutableListOf<Pair<Int, Int>>()
+        for (i in 1 until mainPath.size - 1) {
+            val (pr, pc) = mainPath[i - 1]
+            val (r, c) = mainPath[i]
+            val (nr, nc) = mainPath[i + 1]
+            if ((pr == r && nr == r) || (pc == c && nc == c)) straightCells.add(r to c)
+            else elbowCells.add(r to c)
+        }
+
+        val turbines = mutableListOf<Pair<Int, Int>>()
+        val invertChecks = mutableListOf<Pair<Int, Int>>()
+        val anchors = mutableListOf<Pair<Int, Int>>()
+        val flippers = mutableListOf<Pair<Int, Int>>()
+
+        for (pos in straightCells) {
+            if (turbines.size < tier.turbines && rng.next() < 0.5) turbines.add(pos)
+            else if (invertChecks.size < tier.checks && rng.next() < 0.35) invertChecks.add(pos)
+            else if (anchors.size < tier.anchors && rng.next() < 0.3) anchors.add(pos)
+        }
+        for (pos in elbowCells) {
+            if (flippers.size < tier.flippers && rng.next() < 0.42) flippers.add(pos)
+        }
+
+        val acids = mutableListOf<Pair<Int, Int>>()
+        for (r in 0 until rows) {
+            for (c in 0 until cols) {
+                if (acids.size >= tier.acids) break
+                if ((r to c) !in used && rng.next() < 0.3) acids.add(r to c)
+            }
+        }
+
+        if (tier.decoys > 0) {
+            val decoyCols = mutableListOf<Int>()
+            for (c in 0 until cols) {
+                if (decoyCols.size >= tier.decoys) break
+                if (c == srcCol || c == drains[0].col) continue
+                if ((rows - 1 to c) in used || (rows - 1 to c) in acids) continue
+                decoyCols.add(c)
+            }
+            if (decoyCols.size < tier.decoys) return null
+            decoyCols.forEach { drains.add(ManifoldValve(it, FluidType.WATER, decoy = true)) }
+        }
+
+        val grid = buildCleanGridFromPaths(
+            rows, cols, sources, drains, allPaths,
+            turbines = turbines.toSet(),
+            invertChecks = invertChecks.toSet(),
+            anchors = anchors.toSet(),
+            flippers = flippers.toSet(),
+            acids = acids.toSet()
+        )
+        val solved = applyCoupled(parseGrid(grid), tier.coupled, rng)
+        if (!PipeLogic.simulate(rows, cols, sources, drains, solved, true).isWon) return null
+        val scrambled = scrambleTiles(solved, seed, 0.95)
+        val par = PipeLogic.computeParMoves(scrambled)
+        if (par < tier.minPar) return null
+        return buildLadderLevel(id, tier, rows, cols, sources, drains, scrambled, par, dual = false)
+    }
+
+    private fun tryLadderDual(id: Int, tier: LadderTier, rng: Mulberry32, seed: Int): LevelBlueprint? {
+        val rows = tier.rows
+        val cols = tier.cols
+        val bridgeR = 2 + rng.nextInt(rows - 5)
+        val bridgeC = 2 + rng.nextInt(cols - 4)
+        val wSrc = 1
+        val aSrc = cols - 2
+        val wDrain = cols - 2
+        val aDrain = 1
+
+        val sources = listOf(
+            ManifoldValve(wSrc, FluidType.WATER),
+            ManifoldValve(aSrc, FluidType.AMBER)
+        )
+        val drains = mutableListOf(
+            ManifoldValve(aDrain, FluidType.AMBER),
+            ManifoldValve(wDrain, FluidType.WATER)
+        )
+
+        val waterPath = mutableListOf<Pair<Int, Int>>()
+        for (r in 0..bridgeR) waterPath.add(r to wSrc)
+        for (c in (wSrc + 1)..wDrain) waterPath.add(bridgeR to c)
+        for (r in (bridgeR + 1) until rows) waterPath.add(r to wDrain)
+
+        val amberPath = mutableListOf<Pair<Int, Int>>()
+        for (c in aSrc downTo bridgeC) amberPath.add(0 to c)
+        for (r in 1 until rows - 2) amberPath.add(r to bridgeC)
+        for (c in (bridgeC - 1) downTo aDrain) amberPath.add((rows - 3) to c)
+        for (r in (rows - 2) until rows) amberPath.add(r to aDrain)
+
+        val used = HashSet<Pair<Int, Int>>()
+        used.addAll(waterPath)
+        used.addAll(amberPath)
+
+        val acids = mutableListOf<Pair<Int, Int>>()
+        for (r in 0 until rows) {
+            for (c in 0 until cols) {
+                if (acids.size >= tier.acids) break
+                if ((r to c) !in used && rng.next() < 0.3) acids.add(r to c)
+            }
+        }
+
+        val turbines = setOf(
+            minOf(rows - 1, bridgeR + 2) to wDrain,
+            (rows - 2) to aDrain
+        )
+
+        if (tier.decoys > 0) {
+            val decoyCols = mutableListOf<Int>()
+            for (c in 2 until cols - 2) {
+                if (decoyCols.size >= tier.decoys) break
+                if ((rows - 1 to c) !in used && (rows - 1 to c) !in acids) decoyCols.add(c)
+            }
+            decoyCols.forEach { drains.add(ManifoldValve(it, FluidType.WATER, decoy = true)) }
+        }
+
+        val grid = buildCleanGridFromPaths(
+            rows, cols, sources, drains, listOf(waterPath, amberPath),
+            bridges = setOf(bridgeR to bridgeC),
+            turbines = turbines,
+            anchors = setOf(bridgeR to wSrc),
+            invertChecks = setOf(bridgeR to max(wSrc + 1, bridgeC - 1)),
+            acids = acids.toSet(),
+            reinforced = setOf(bridgeR to minOf(cols - 1, bridgeC + 1))
+        )
+
+        val solved = applyCoupled(parseGrid(grid), tier.coupled, rng)
+        if (!PipeLogic.simulate(rows, cols, sources, drains, solved, true).isWon) return null
+        val scrambled = scrambleTiles(solved, seed, 0.95)
+        val par = PipeLogic.computeParMoves(scrambled)
+        if (par < tier.minPar) return null
+        return buildLadderLevel(id, tier, rows, cols, sources, drains, scrambled, par, dual = true)
+    }
+
+    private fun fallbackLadder(id: Int, tier: LadderTier): LevelBlueprint {
+        val base = CAMPAIGN_LEVELS[15]
+        return LevelBlueprint(
+            id = id,
+            code = id.toString(),
+            name = ladderName(id),
+            subtitle = ladderSubtitle(tier),
+            difficulty = tier.difficulty,
+            mechanicTag = base.mechanicTag,
+            rows = base.rows,
+            cols = base.cols,
+            sources = base.sources.map { it.copy() },
+            drains = base.drains.map { it.copy() },
+            tiles = PipeLogic.cloneTiles(base.tiles),
+            parMoves = base.parMoves,
+            star2Moves = base.star2Moves,
+            isProcedural = false,
+            isDaily = false,
+            hasAcidHazards = base.hasAcidHazards,
+            hasInverters = base.hasInverters
+        )
+    }
+
     fun verifyAllCampaignLevels(): Boolean {
         for (lvl in CAMPAIGN_LEVELS) {
             val solved = buildSolvedTilesFromLevel(lvl)

@@ -7,19 +7,25 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
+import android.view.animation.OvershootInterpolator
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.Space
 import android.widget.TextView
 
-/** Palette identical to the Tailwind colours used by App.tsx. */
+/** Palette — the web build's colours plus a deeper game-style surface set. */
 object Pal {
     val bg = Color.parseColor("#081220")
+    val bgDeep = Color.parseColor("#050D18")
     val topBar = Color.parseColor("#0A1626")
     val rail = Color.parseColor("#091525")
+    val glass = Color.parseColor("#0E1E33")
+    val glass2 = Color.parseColor("#132A47")
     val card = Color.parseColor("#0B182B")
     val cardAcid = Color.parseColor("#0C1B28")
     val cardTribute = Color.parseColor("#0F2036")
@@ -31,6 +37,9 @@ object Pal {
     val amber300 = Color.parseColor("#FCD34D")
     val amber400 = Color.parseColor("#FBBF24")
     val amber500 = Color.parseColor("#F59E0B")
+    val amber600 = Color.parseColor("#D97706")
+    val amber700 = Color.parseColor("#B45309")
+    val gold = Color.parseColor("#FDE68A")
     val lime300 = Color.parseColor("#BEF264")
     val lime400 = Color.parseColor("#A3E635")
     val emerald300 = Color.parseColor("#6EE7B7")
@@ -59,6 +68,10 @@ object Pal {
 }
 
 object Ui {
+
+    val AMBER_GRADIENT = intArrayOf(0xFFFDE68A.toInt(), 0xFFFBBF24.toInt(), 0xFFF59E0B.toInt())
+    val LIME_GRADIENT = intArrayOf(0xFFBEF264.toInt(), 0xFFA3E635.toInt(), 0xFF65A30D.toInt())
+    val CYAN_GRADIENT = intArrayOf(0xFF7DD3FC.toInt(), 0xFF0EA5E9.toInt(), 0xFF0369A1.toInt())
 
     fun dp(ctx: Context, v: Float): Int =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, ctx.resources.displayMetrics).toInt()
@@ -108,7 +121,48 @@ object Ui {
         }
     }
 
-    /** Pill button with icon + label, mirroring the web's rounded buttons. */
+    fun gradientBg(
+        ctx: Context,
+        colors: IntArray,
+        radiusDp: Float,
+        stroke: Int? = null,
+        strokeDp: Float = 1.5f,
+        horizontal: Boolean = true
+    ): GradientDrawable {
+        return GradientDrawable(
+            if (horizontal) GradientDrawable.Orientation.LEFT_RIGHT else GradientDrawable.Orientation.TOP_BOTTOM,
+            colors
+        ).apply {
+            cornerRadius = dp(ctx, radiusDp).toFloat()
+            if (stroke != null) setStroke(kotlin.math.max(1, dp(ctx, strokeDp)), stroke)
+        }
+    }
+
+    fun ovalBg(ctx: Context, fill: Int, stroke: Int? = null, strokeDp: Float = 1.5f): GradientDrawable {
+        return GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(fill)
+            if (stroke != null) setStroke(kotlin.math.max(1, dp(ctx, strokeDp)), stroke)
+        }
+    }
+
+    /** Tap feedback: tick haptic + springy press scale (game-style button juice). */
+    fun attachClick(v: View, onClick: () -> Unit) {
+        v.isClickable = true
+        v.isFocusable = true
+        v.setOnClickListener { view ->
+            view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            view.animate().cancel()
+            view.animate().scaleX(0.93f).scaleY(0.93f).setDuration(70)
+                .withEndAction {
+                    view.animate().scaleX(1f).scaleY(1f).setDuration(150)
+                        .setInterpolator(OvershootInterpolator(2.4f)).start()
+                }.start()
+            onClick()
+        }
+    }
+
+    /** Glass pill button with icon + label. */
     fun button(
         ctx: Context,
         label: String,
@@ -116,31 +170,25 @@ object Ui {
         textColor: Int,
         iconRes: Int? = null,
         stroke: Int? = null,
-        cornerDp: Float = 8f,
+        cornerDp: Float = 24f,
         sizeSp: Float = 13f,
         padH: Float = 16f,
-        padV: Float = 11f,
+        padV: Float = 12f,
         onClick: () -> Unit
     ): LinearLayout {
         val row = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setPadding(dp(ctx, padH), dp(ctx, padV), dp(ctx, padH), dp(ctx, padV))
-            background = roundedBg(ctx, fill, cornerDp, stroke)
-            isClickable = true
-            isFocusable = true
+            background = roundedBg(ctx, fill, cornerDp, stroke, 1.5f)
+            minimumHeight = dp(ctx, 48f)
         }
         if (iconRes != null) {
             row.addView(icon(ctx, iconRes, sizeSp + 3f, textColor))
             row.addView(spacer(ctx, 7, 0))
         }
-        row.addView(text(ctx, label, sizeSp, textColor, Fonts.sans(ctx), bold = true))
-        row.setOnClickListener {
-            it.animate().scaleX(0.97f).scaleY(0.97f).setDuration(70).withEndAction {
-                it.animate().scaleX(1f).scaleY(1f).setDuration(90).start()
-            }.start()
-            onClick()
-        }
+        row.addView(text(ctx, label, sizeSp, textColor, Fonts.display(ctx), bold = true))
+        attachClick(row, onClick)
         return row
     }
 
@@ -153,7 +201,90 @@ object Ui {
         iconRes: Int? = null,
         onClick: () -> Unit
     ): LinearLayout =
-        button(ctx, label, fill, textColor, iconRes, stroke = border, cornerDp = 8f, sizeSp = 11f, padH = 12f, padV = 8f, onClick = onClick)
+        button(ctx, label, fill, textColor, iconRes, stroke = border, cornerDp = 20f, sizeSp = 11f, padH = 13f, padV = 9f, onClick = onClick)
+
+    /** Warm amber gradient CTA (the game's primary action). */
+    fun primaryButton(
+        ctx: Context,
+        label: String,
+        iconRes: Int? = null,
+        colors: IntArray = AMBER_GRADIENT,
+        sizeSp: Float = 15f,
+        padV: Float = 16f,
+        onClick: () -> Unit
+    ): LinearLayout {
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(ctx, 22f), dp(ctx, padV), dp(ctx, 22f), dp(ctx, padV))
+            background = gradientBg(ctx, colors, 28f, Color.argb(150, 254, 243, 199), 1.5f)
+            elevation = dp(ctx, 6f).toFloat()
+            minimumHeight = dp(ctx, 56f)
+        }
+        if (iconRes != null) {
+            row.addView(icon(ctx, iconRes, sizeSp + 3f, Pal.slate950))
+            row.addView(spacer(ctx, 8, 0))
+        }
+        row.addView(text(ctx, label, sizeSp, Pal.slate950, Fonts.display(ctx), bold = true).apply {
+            letterSpacing = 0.03f
+        })
+        attachClick(row, onClick)
+        return row
+    }
+
+    /** Glass secondary button. */
+    fun secondaryButton(
+        ctx: Context,
+        label: String,
+        iconRes: Int? = null,
+        sizeSp: Float = 14f,
+        padV: Float = 14f,
+        onClick: () -> Unit
+    ): LinearLayout {
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(ctx, 20f), dp(ctx, padV), dp(ctx, 20f), dp(ctx, padV))
+            background = roundedBg(ctx, Color.argb(210, 19, 42, 71), 26f, Color.argb(90, 148, 163, 184), 1.5f)
+            minimumHeight = dp(ctx, 52f)
+        }
+        if (iconRes != null) {
+            row.addView(icon(ctx, iconRes, sizeSp + 3f, Pal.slate100))
+            row.addView(spacer(ctx, 8, 0))
+        }
+        row.addView(text(ctx, label, sizeSp, Pal.slate100, Fonts.display(ctx), bold = true))
+        attachClick(row, onClick)
+        return row
+    }
+
+    /** Circular icon button (48dp+ targets) with glow ring. */
+    fun circleButton(
+        ctx: Context,
+        iconRes: Int,
+        sizeDp: Float,
+        fill: Int,
+        tint: Int,
+        stroke: Int? = null,
+        strokeDp: Float = 1.5f,
+        contentDesc: String? = null,
+        onClick: () -> Unit
+    ): FrameLayout {
+        val size = dp(ctx, sizeDp)
+        val box = FrameLayout(ctx).apply {
+            layoutParams = LinearLayout.LayoutParams(size, size)
+            background = ovalBg(ctx, fill, stroke, strokeDp)
+            elevation = dp(ctx, 3f).toFloat()
+            contentDescription = contentDesc
+        }
+        val iv = ImageView(ctx).apply {
+            setImageResource(iconRes)
+            imageTintList = ColorStateList.valueOf(tint)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }
+        box.addView(iv, FrameLayout.LayoutParams((size * 0.46f).toInt(), (size * 0.46f).toInt(), Gravity.CENTER))
+        attachClick(box, onClick)
+        return box
+    }
 
     fun starIcon(ctx: Context, filled: Boolean, sizeDp: Float): ImageView {
         return icon(
@@ -186,11 +317,34 @@ object Ui {
 
     fun animatePanelIn(v: View) {
         v.alpha = 0f
-        v.translationY = dp(v.context, 8f).toFloat()
+        v.translationY = dp(v.context, 10f).toFloat()
         v.scaleX = 0.985f
         v.scaleY = 0.985f
         v.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f).setDuration(240)
             .setInterpolator(DecelerateInterpolator()).start()
+    }
+
+    /** Springy pop-in for reward elements (stars, badges). */
+    fun popIn(v: View, delayMs: Long = 0L) {
+        v.alpha = 0f
+        v.scaleX = 0.2f
+        v.scaleY = 0.2f
+        v.animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(delayMs).setDuration(380)
+            .setInterpolator(OvershootInterpolator(2.6f)).start()
+    }
+
+    fun shake(v: View) {
+        val dx = dp(v.context, 6f).toFloat()
+        v.animate().cancel()
+        v.animate().translationX(0f).setDuration(280)
+            .setInterpolator(DecelerateInterpolator())
+            .withStartAction { v.translationX(dx) }
+            .setUpdateListener { anim ->
+                val f = anim.animatedFraction
+                v.translationX = dx * (1f - f) * kotlin.math.cos(f * 18f)
+            }
+            .withEndAction { v.translationX = 0f }
+            .start()
     }
 
     fun divider(ctx: Context, color: Int = Pal.slate800): View {
