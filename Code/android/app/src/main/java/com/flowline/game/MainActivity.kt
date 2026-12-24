@@ -248,8 +248,8 @@ class MainActivity : AppCompatActivity() {
         screen = GameScreen.PLAYING
         lastTimerMs = System.currentTimeMillis()
         lastAcidTickMs = lastTimerMs
+        render()
         playScreen?.refresh()
-        renderOverlays()
     }
 
     fun undo() {
