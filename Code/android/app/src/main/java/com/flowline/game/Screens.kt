@@ -17,8 +17,8 @@ import android.widget.ScrollView
 import android.widget.TextView
 import kotlin.math.min
 
-private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
-private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
+private val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
+private val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
 
 private fun d(a: Context, v: Float): Int = Ui.dp(a, v)
 

@@ -23,8 +23,8 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         val textures: ProceduralTextures by lazy { ProceduralTextures() }
-        private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
-        private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
+        private val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
+        private val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
     }
 
     lateinit var audio: AudioSynth
