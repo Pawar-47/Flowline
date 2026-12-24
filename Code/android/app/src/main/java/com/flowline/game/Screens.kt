@@ -63,6 +63,7 @@ class BarView(ctx: Context) : View(ctx) {
 // ---------------------------------------------------------------------------- header
 
 fun buildHeader(a: MainActivity): View {
+    val wrap = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
     val header = LinearLayout(a).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
@@ -79,20 +80,27 @@ fun buildHeader(a: MainActivity): View {
     if (Ui.widthDp(a) >= 768) {
         val nav = Ui.hRow(a)
         nav.setPadding(d(a, 28f), 0, 0, 0)
-        fun navItem(label: String, onClick: () -> Unit) {
-            val v = Ui.text(a, label, 13f, Pal.slate400, Fonts.sans(a)).apply {
+        fun navItem(label: String, active: Boolean = false, onClick: () -> Unit) {
+            val v = Ui.text(a, label, 13f, if (active) Pal.slate100 else Pal.slate400, Fonts.sans(a)).apply {
                 setPadding(d(a, 12f), d(a, 6f), d(a, 12f), d(a, 6f))
+                if (active) paintFlags = paintFlags or Paint.UNDERLINE_TEXT_FLAG
                 isClickable = true
                 setOnClickListener { onClick() }
             }
             nav.addView(v)
         }
-        navItem(a.getString(R.string.nav_campaign)) {
+        navItem(
+            a.getString(R.string.nav_campaign),
+            active = a.screen == GameScreen.PLAYING && !a.level.isProcedural
+        ) {
             a.startCampaign(if (a.screen == GameScreen.PLAYING && !a.level.isProcedural) a.level.id else 1)
         }
-        navItem(a.getString(R.string.nav_levels)) { a.goLevelSelect() }
-        navItem(a.getString(R.string.nav_daily)) { a.startDaily() }
-        navItem(a.getString(R.string.nav_endless)) { a.startEndless("Master") }
+        navItem(a.getString(R.string.nav_levels), active = a.screen == GameScreen.LEVEL_SELECT) { a.goLevelSelect() }
+        navItem(a.getString(R.string.nav_daily), active = a.screen == GameScreen.PLAYING && a.level.isDaily) { a.startDaily() }
+        navItem(
+            a.getString(R.string.nav_endless),
+            active = a.screen == GameScreen.PLAYING && a.level.isProcedural && !a.level.isDaily
+        ) { a.startEndless("Master") }
         navItem(a.getString(R.string.nav_mechanics)) { a.showGuide = true; a.renderOverlays() }
         header.addView(nav)
     }
@@ -115,7 +123,9 @@ fun buildHeader(a: MainActivity): View {
             ) { a.startCampaign(6) }
         )
     }
-    return header
+    wrap.addView(header, LinearLayout.LayoutParams(MATCH, WRAP))
+    wrap.addView(View(a).apply { setBackgroundColor(Color.argb(230, 30, 41, 59)) }, LinearLayout.LayoutParams(MATCH, d(a, 1f)))
+    return wrap
 }
 
 // ---------------------------------------------------------------------------- title menu
@@ -295,6 +305,7 @@ fun buildLevelSelect(a: MainActivity): View {
     }
     content.addView(cardsWrap)
     scroll.addView(content)
+    Ui.animatePanelIn(content)
     return scroll
 }
 
