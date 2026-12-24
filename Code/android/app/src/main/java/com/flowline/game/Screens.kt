@@ -684,7 +684,7 @@ class PlayScreen(val game: MainActivity) : LinearLayout(game) {
             chainText.text = if (a.combo >= 2) a.getString(R.string.chain_fmt, a.combo) else a.getString(R.string.chain_ready)
             chainText.setTextColor(if (a.combo >= 2) Pal.emerald400 else Pal.slate500)
 
-            hullWrap.visibility = if (lvl.hasAcidHazards) VISIBLE else GONE
+            hullWrap.visibility = if (lvl.hasAcidHazards) View.VISIBLE else View.GONE
             hullPct.text = "${a.hullIntegrity.toInt()}%"
             hullPct.setTextColor(if (a.hullIntegrity < 40f) Pal.rose400 else Pal.lime300)
             hullLabel.setTextColor(if (a.sim.acidSpills.isNotEmpty()) Pal.lime300 else Pal.slate300)

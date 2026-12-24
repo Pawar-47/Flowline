@@ -169,8 +169,8 @@ class PressureGaugeView(context: Context) : View(context) {
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val wantedW = (240f * density).toInt()
         val wantedH = (72f * density).toInt()
-        val w = if (MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED) wantedW
-        else min(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.getSize(widthMeasureSpec))
+        val w = if (View.MeasureSpec.getMode(widthMeasureSpec) == View.MeasureSpec.UNSPECIFIED) wantedW
+        else View.MeasureSpec.getSize(widthMeasureSpec)
         setMeasuredDimension(w, wantedH)
     }
 }

@@ -67,7 +67,7 @@ class BoardView(context: Context) : View(context) {
     private var reducedMotion = false
 
     init {
-        setLayerType(LAYER_TYPE_HARDWARE, null)
+        setLayerType(View.LAYER_TYPE_HARDWARE, null)
         isClickable = true
         isFocusable = true
         renderer.monoTypeface = Fonts.mono(context)
