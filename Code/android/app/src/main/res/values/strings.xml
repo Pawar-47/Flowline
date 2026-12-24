@@ -75,8 +75,8 @@
     <string name="btn_levels">Levels</string>
     <string name="btn_theme">Theme</string>
     <string name="btn_audio">Audio</string>
-    <string name="valve_open">Main Valve: Open</string>
-    <string name="valve_closed">Main Valve: Closed — Release Flow</string>
+    <string name="valve_open">Valve Open · Pressure Live — Tap to Hold</string>
+    <string name="valve_closed">Valve Held · Pressure Frozen — Tap to Open</string>
     <string name="surface_fmt">Surface: %1$s</string>
     <string name="theme_vault">Marine Vault</string>
     <string name="theme_blueprint">Blueprint</string>
@@ -87,7 +87,7 @@
     <string name="on">On</string>
     <string name="off">Off</string>
     <string name="chamber_index">Chamber index</string>
-    <string name="controls_hint">Tap to rotate · tap chrome elbows, diverters and blue checks to flip · every conduit must run live</string>
+    <string name="controls_hint">Tap to rotate · long-press for CCW · chrome elbows, diverters and blue checks flip on tap · HOLD freezes pressure · seal before moves or pressure run out</string>
     <string name="hud_panel_title">Hardware panel</string>
 
     <!-- Round summary -->
@@ -102,9 +102,12 @@
     <string name="btn_all_levels">All Levels</string>
 
     <!-- Hull breach -->
-    <string name="breach_tag">Hull Breach · Acid Corrosion</string>
+    <string name="breach_tag">Pressure Lost · Acid Breach</string>
     <string name="breach_title">Chamber Compromised</string>
-    <string name="breach_body">A steel fitting sprayed into an exposed acid vat and the acid back-flooded your network — corroded drains reject fluid and hull integrity drains to a breach. Seal every port near acid, or cap the run with titanium fittings.</string>
+    <string name="breach_body">System pressure hit zero — a steel fitting sprayed into acid and the back-flood ate your network. Seal every port near a vat, cap runs with titanium, or hold the valve while you plan.</string>
+    <string name="breach_tag_moves">Out of Moves</string>
+    <string name="breach_title_moves">Line Stalled</string>
+    <string name="breach_body_moves">You spent every move in the chamber budget without sealing the manifold. Rotate with intent — undo restores the board but the spent move stays on the ledger.</string>
     <string name="btn_retry_chamber">Retry Chamber</string>
 
     <!-- Mechanics guide -->
@@ -120,8 +123,8 @@
     <string name="guide_turbine_body">Power every inline brass impeller. Blue check valves can also be inverted to reverse their permitted arrow direction.</string>
     <string name="guide_anchor_title">Anchors, Bridges &amp; Coupled Gears</string>
     <string name="guide_anchor_body">Iron anchors stay bolted. Overpass bridges isolate crossing fluids. Copper-geared twins turn together.</string>
-    <string name="guide_flow_title">Flow Chains &amp; Daily Mode</string>
-    <string name="guide_flow_body">Extending live flow without leaks builds a combo multiplier (up to ×8) for higher Engineer XP ranks.</string>
+    <string name="guide_flow_title">Pressure, Move Budget &amp; Chains</string>
+    <string name="guide_flow_body">Every rotation or invert spends one move from the chamber budget — run out and the line stalls. While the valve is open, leaks, acid spills, corrosion and fluid mixing bleed System Pressure; hit 0% and the chamber bursts. Tap HOLD to freeze pressure while you plan, then reopen to test and seal. Leak-free moves build a Flow Chain up to ×8.</string>
 
     <!-- Medals -->
     <string name="medals_title">Engineer Medals</string>
@@ -188,6 +191,21 @@
     <string name="hud_seals_short">SEALS</string>
     <string name="hud_hull_short">HULL</string>
     <string name="hud_flow_short">FLOW</string>
+    <string name="hud_pressure_short">PRESSURE</string>
+    <string name="pressure_system">System pressure</string>
+    <string name="label_pressure">Pressure</string>
+    <string name="hold_short">HOLD</string>
+    <string name="flow_short">FLOW</string>
+    <string name="stars_par_fmt">3★ ≤ %1$d</string>
+    <string name="alert_valve_held">VALVE HELD · PRESSURE SAFE</string>
+    <string name="alert_moves_left_fmt">%1$d MOVES LEFT</string>
+    <string name="alert_bleeding_fmt">LEAKS BLEEDING PRESSURE</string>
+    <string name="coach_1">TAP A PIPE TO ROTATE · LONG-PRESS FOR CCW · SEAL THE DRAIN</string>
+    <string name="coach_2">T-JUNCTIONS FEED BOTH DRAINS · EVERY PIPE MUST RUN LIVE</string>
+    <string name="coach_3">IRON ANCHORS ARE BOLTED · ROUTE AROUND THEM</string>
+    <string name="coach_4">SPIN EVERY TURBINE · LEAKS BLEED PRESSURE — HOLD THE VALVE TO PLAN</string>
+    <string name="coach_5">CHECK VALVES ONLY FLOW WITH THE ARROW · TAP THEM TO FLIP BLUE ONES</string>
+    <string name="coach_6">AVOID THE DECOY DRAIN · CLOSE THE VALVE (HOLD) WHILE YOU THINK</string>
     <string name="alert_corrosion_fmt">ACID FLOOD · %1$d EATEN</string>
     <string name="alert_dead_fmt">%1$d CONDUITS UNPRESSURIZED</string>
     <string name="hud_meta_fmt">%1$s · %2$d×%3$d</string>

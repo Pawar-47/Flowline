@@ -301,6 +301,7 @@ object Levels {
         val scrambled = scrambleTiles(solvedTiles, def.seed, def.scrambleFraction)
         val parMoves = PipeLogic.computeParMoves(scrambled)
         val star2Moves = max(parMoves + 4, ceil(parMoves * 1.48).toInt())
+        val moveLimit = moveLimitFor(parMoves, star2Moves)
 
         var hasAcidHazards = false
         var hasInverters = false
@@ -326,9 +327,15 @@ object Levels {
             parMoves = parMoves,
             star2Moves = star2Moves,
             hasAcidHazards = hasAcidHazards,
-            hasInverters = hasInverters
+            hasInverters = hasInverters,
+            moveLimit = moveLimit
         )
     }
+
+    /** Hard move budget. Campaign/procedural budgets leave room to learn; ladder budgets are tight. */
+    private fun moveLimitFor(par: Int, star2: Int, tight: Boolean = false): Int =
+        if (tight) max(star2 + 1, ceil(par * 1.42).toInt())
+        else maxOf(star2 + 3, ceil(par * 1.6).toInt(), par + 8)
 
     private fun water() = FluidType.WATER
 
@@ -719,7 +726,8 @@ object Levels {
             isProcedural = true,
             isDaily = true,
             hasAcidHazards = lvl.hasAcidHazards,
-            hasInverters = lvl.hasInverters
+            hasInverters = lvl.hasInverters,
+            moveLimit = lvl.moveLimit
         )
     }
 
@@ -788,6 +796,7 @@ object Levels {
             if (checkSim.isWon) {
                 val scrambled = scrambleTiles(solvedTiles, seed, 0.92)
                 val par = PipeLogic.computeParMoves(scrambled)
+                val star2 = max(par + 5, ceil(par * 1.48).toInt())
                 return LevelBlueprint(
                     id = 1000 + (seed % 9000),
                     code = "END",
@@ -801,10 +810,11 @@ object Levels {
                     drains = drains,
                     tiles = scrambled,
                     parMoves = par,
-                    star2Moves = max(par + 5, ceil(par * 1.48).toInt()),
+                    star2Moves = star2,
                     isProcedural = true,
                     hasAcidHazards = acids.isNotEmpty(),
-                    hasInverters = true
+                    hasInverters = true,
+                    moveLimit = moveLimitFor(par, star2)
                 )
             }
         }
@@ -933,6 +943,7 @@ object Levels {
         val solvedTiles = parseGrid(grid)
         val scrambled = scrambleTiles(solvedTiles, seed, 0.9)
         val par = PipeLogic.computeParMoves(scrambled)
+        val star2 = max(par + 4, ceil(par * 1.48).toInt())
 
         return LevelBlueprint(
             id = 1000 + (seed % 9000),
@@ -947,10 +958,11 @@ object Levels {
             drains = drains,
             tiles = scrambled,
             parMoves = par,
-            star2Moves = max(par + 4, ceil(par * 1.48).toInt()),
+            star2Moves = star2,
             isProcedural = true,
             hasAcidHazards = acids.isNotEmpty(),
-            hasInverters = flippers.isNotEmpty() || invertChecks.isNotEmpty()
+            hasInverters = flippers.isNotEmpty() || invertChecks.isNotEmpty(),
+            moveLimit = moveLimitFor(par, star2)
         )
     }
 
@@ -1094,6 +1106,7 @@ object Levels {
         val acids = countAcid(tiles)
         val coupled = countCoupledGroups(tiles)
         val inverters = tiles.any { row -> row.any { it.kind == PipeKind.FLIPPER || (it.kind == PipeKind.CHECK && it.invertible) } }
+        val star2 = max(par + 2, ceil(par * 1.35).toInt())
         return LevelBlueprint(
             id = id,
             code = id.toString(),
@@ -1107,11 +1120,12 @@ object Levels {
             drains = drains,
             tiles = tiles,
             parMoves = par,
-            star2Moves = max(par + 2, ceil(par * 1.35).toInt()),
+            star2Moves = star2,
             isProcedural = false,
             isDaily = false,
             hasAcidHazards = acids > 0,
-            hasInverters = inverters
+            hasInverters = inverters,
+            moveLimit = moveLimitFor(par, star2, tight = true)
         )
     }
 
@@ -1350,7 +1364,8 @@ object Levels {
             isProcedural = false,
             isDaily = false,
             hasAcidHazards = base.hasAcidHazards,
-            hasInverters = base.hasInverters
+            hasInverters = base.hasInverters,
+            moveLimit = base.moveLimit
         )
     }
 

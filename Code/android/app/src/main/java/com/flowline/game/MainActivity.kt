@@ -45,7 +45,11 @@ class MainActivity : AppCompatActivity() {
     var elapsedSec = 0
     var flowEnabled = true
     var toolMode = ToolMode.ROTATE
-    var hullIntegrity = 100f
+    /** System pressure: 100% at start; bleeds while the valve is open and the circuit leaks. 0% fails. */
+    var pressure = 100f
+    var gameOverReason = FailReason.PRESSURE_LOST
+    val movesLimit: Int get() = level.moveLimit
+    val movesLeft: Int get() = max(0, level.moveLimit - moves)
     var combo = 0
     var runScore = 0
     var hintCell: HintCell? = null
@@ -59,7 +63,8 @@ class MainActivity : AppCompatActivity() {
 
     private var actionId = 0L
     private var lastTimerMs = 0L
-    private var lastAcidTickMs = 0L
+    private var lastPressureMs = 0L
+    private var lastHudMs = 0L
     private var winRunnable: Runnable? = null
     private val handler = Handler(Looper.getMainLooper())
 
@@ -119,7 +124,8 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         lastTimerMs = System.currentTimeMillis()
-        lastAcidTickMs = lastTimerMs
+        lastPressureMs = lastTimerMs
+        lastHudMs = lastTimerMs
         handler.postDelayed(ticker, 250L)
     }
 
@@ -207,13 +213,14 @@ class MainActivity : AppCompatActivity() {
         history.clear()
         moves = 0
         elapsedSec = 0
-        hullIntegrity = 100f
+        pressure = 100f
+        gameOverReason = FailReason.PRESSURE_LOST
         combo = 0
         runScore = 0
         hintCell = null
         summary = null
         toolMode = ToolMode.ROTATE
-        flowEnabled = save.liveFlow
+        flowEnabled = true
         sim = PipeLogic.simulate(level, tiles, flowEnabled)
     }
 
@@ -225,7 +232,8 @@ class MainActivity : AppCompatActivity() {
         screen = GameScreen.PLAYING
         playScreen = null
         lastTimerMs = System.currentTimeMillis()
-        lastAcidTickMs = lastTimerMs
+        lastPressureMs = lastTimerMs
+        lastHudMs = lastTimerMs
         render()
     }
 
@@ -257,25 +265,27 @@ class MainActivity : AppCompatActivity() {
         history.clear()
         moves = 0
         elapsedSec = 0
-        hullIntegrity = 100f
+        pressure = 100f
+        gameOverReason = FailReason.PRESSURE_LOST
         combo = 0
         runScore = 0
         hintCell = null
         summary = null
-        flowEnabled = save.liveFlow
+        flowEnabled = true
         sim = PipeLogic.simulate(level, tiles, flowEnabled)
         resetKey = "${level.id}-reset-${System.currentTimeMillis()}"
         screen = GameScreen.PLAYING
         lastTimerMs = System.currentTimeMillis()
-        lastAcidTickMs = lastTimerMs
+        lastPressureMs = lastTimerMs
+        lastHudMs = lastTimerMs
         render()
         playScreen?.refresh()
     }
 
     fun undo() {
         if (history.isEmpty() || screen != GameScreen.PLAYING) return
+        // Undo restores the board, but the spent move stays committed to the budget.
         tiles = history.removeLast()
-        moves = max(0, moves - 1)
         hintCell = null
         sim = PipeLogic.simulate(level, tiles, flowEnabled)
         audio.playRotate(false)
@@ -319,7 +329,9 @@ class MainActivity : AppCompatActivity() {
         flowEnabled = !flowEnabled
         if (flowEnabled) audio.playFlowSurge(0.8f)
         sim = PipeLogic.simulate(level, tiles, flowEnabled)
+        lastPressureMs = System.currentTimeMillis()
         playScreen?.refresh()
+        if (flowEnabled && sim.isWon) checkVictory()
     }
 
     fun handleTileAction(r: Int, c: Int, gesture: TileGesture) {
@@ -332,6 +344,7 @@ class MainActivity : AppCompatActivity() {
 
         val prevSnapshot = PipeLogic.cloneTiles(tiles)
         val nextTiles = PipeLogic.cloneTiles(tiles)
+        val prevSimRef = sim
         val prevPressurized = sim.pressurizedTileCount
         val prevAcid = sim.acidSpills.size
         val prevLeaks = sim.leaks.size
@@ -394,17 +407,18 @@ class MainActivity : AppCompatActivity() {
 
         if (flowEnabled) {
             val nextSim = PipeLogic.simulate(level, nextTiles, true)
+            val spike = PipeLogic.pressureSpikeForMove(prevSimRef, nextSim)
+            if (spike > 0f) {
+                pressure = max(0f, pressure - spike)
+            }
             if (nextSim.acidSpills.size > prevAcid) {
                 audio.playAcidSizzle()
                 combo = 0
-                hullIntegrity = max(0f, hullIntegrity - 8f)
                 popupText = "ACID!"
                 popupColor = Pal.lime400
             } else if (nextSim.corrodedCells.size > prevCorroded) {
                 combo = 0
                 audio.playAcidSizzle()
-                val eaten = nextSim.corrodedCells.size - prevCorroded
-                hullIntegrity = max(0f, hullIntegrity - min(12f, 2.5f * eaten))
                 popupText = "CORRODED!"
                 popupColor = Pal.lime300
             } else if (nextSim.pressurizedTileCount > prevPressurized && nextSim.leaks.size <= prevLeaks) {
@@ -435,16 +449,37 @@ class MainActivity : AppCompatActivity() {
             didInvert, null, popupText, popupColor
         )
         playScreen?.refresh()
-        checkVictory()
+
+        if (sim.isWon) {
+            checkVictory()
+            return
+        }
+        if (pressure <= 0f) {
+            failLevel(FailReason.PRESSURE_LOST)
+            return
+        }
+        if (moves >= level.moveLimit) {
+            failLevel(FailReason.OUT_OF_MOVES)
+        }
+    }
+
+    private fun failLevel(reason: FailReason) {
+        if (screen != GameScreen.PLAYING) return
+        cancelWinTimeout()
+        gameOverReason = reason
+        audio.playBreachAlarm()
+        screen = GameScreen.GAME_OVER
+        render()
     }
 
     private fun checkVictory() {
         if (screen != GameScreen.PLAYING || !sim.isWon || summary != null) return
 
         val stars = PipeLogic.calculateStars(moves, level.parMoves, level.star2Moves)
-        val efficiencyBonus = if (stars == 3) 400 else if (stars == 2) 220 else 100
-        val integrityBonus = if (level.hasAcidHazards) (hullIntegrity * 3f).roundToInt() else 0
-        val scoreEarned = runScore + efficiencyBonus + integrityBonus + level.rows * 25
+        val movesLeft = max(0, level.moveLimit - moves)
+        val efficiencyBonus = movesLeft * 12
+        val pressureBonus = (pressure * 4f).roundToInt()
+        val scoreEarned = runScore + efficiencyBonus + pressureBonus + 120 + level.rows * 25
 
         val prevRec = save.completed[level.id]
         val isNewBest = !level.isProcedural &&
@@ -468,7 +503,10 @@ class MainActivity : AppCompatActivity() {
             )
         )
         save = next
-        summary = SummaryData(stars, moves, level.parMoves, elapsedSec, scoreEarned, isNewBest, unlocked)
+        summary = SummaryData(
+            stars, moves, level.parMoves, elapsedSec, scoreEarned, isNewBest, unlocked,
+            level.moveLimit, pressure.toInt()
+        )
 
         cancelWinTimeout()
         val win = Runnable {
@@ -484,24 +522,30 @@ class MainActivity : AppCompatActivity() {
     private fun tick() {
         if (screen != GameScreen.PLAYING || sim.isWon) return
         val now = System.currentTimeMillis()
+        var dirty = false
         if (now - lastTimerMs >= 1000L) {
             lastTimerMs = now
             elapsedSec++
-            playScreen?.refresh()
+            dirty = true
         }
-        if (flowEnabled && (sim.acidSpills.isNotEmpty() || sim.corrodedCells.isNotEmpty()) && now - lastAcidTickMs >= 650L) {
-            lastAcidTickMs = now
-            audio.playAcidSizzle()
-            val drop = min(24.0, 4.5 * sim.acidSpills.size + 2.0 * sim.corrodedCells.size).toFloat()
-            hullIntegrity = max(0f, hullIntegrity - drop)
-            if (hullIntegrity <= 0f) {
-                audio.playBreachAlarm()
-                screen = GameScreen.GAME_OVER
-                render()
-                return
+        val dtMs = (now - lastPressureMs).coerceIn(0L, 600L)
+        lastPressureMs = now
+        if (flowEnabled && pressure > 0f) {
+            val rate = PipeLogic.pressureDrainPerSecond(sim)
+            if (rate > 0f) {
+                pressure = max(0f, pressure - rate * (dtMs / 1000f))
+                if (now - lastHudMs >= 350L) {
+                    lastHudMs = now
+                    dirty = true
+                }
+                if (pressure <= 0f) {
+                    playScreen?.refresh()
+                    failLevel(FailReason.PRESSURE_LOST)
+                    return
+                }
             }
-            playScreen?.refresh()
         }
+        if (dirty) playScreen?.refresh()
     }
 
     private fun handleBack() {

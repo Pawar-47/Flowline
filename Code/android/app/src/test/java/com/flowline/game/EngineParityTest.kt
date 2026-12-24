@@ -356,6 +356,56 @@ class EngineParityTest {
     }
 
     @Test
+    fun everyChamberHasAMoveBudgetThatTightensOnTheLadder() {
+        for (lvl in Levels.CAMPAIGN_LEVELS) {
+            assertTrue("level ${lvl.id} move limit", lvl.moveLimit > lvl.star2Moves)
+            assertTrue("level ${lvl.id} budget floor", lvl.moveLimit >= lvl.parMoves + 8)
+        }
+        for (id in 17..30) {
+            val lvl = Levels.getLevel(id)
+            assertTrue("ladder $id move limit", lvl.moveLimit > lvl.star2Moves)
+        }
+        val easy = Levels.generateProceduralLevel("Easy", 42)
+        assertTrue(easy.moveLimit > easy.star2Moves)
+    }
+
+    @Test
+    fun pressureBleedsOnlyWhenTheCircuitLeaksOrIsUnsealed() {
+        val singleSource = listOf(ManifoldValve(0, FluidType.WATER))
+        val solvedTiles = gridWith(
+            3, 1,
+            Triple(0, 0, Tile(PipeKind.STRAIGHT)),
+            Triple(1, 0, Tile(PipeKind.STRAIGHT)),
+            Triple(2, 0, Tile(PipeKind.STRAIGHT))
+        )
+        val sealedSim = PipeLogic.simulate(3, 1, singleSource, singleSource, solvedTiles, true)
+        assertTrue(sealedSim.isWon)
+        assertTrue(PipeLogic.pressureDrainPerSecond(sealedSim) == 0f)
+
+        // Break the line: the source now sprays, so pressure bleeds quickly.
+        val broken = PipeLogic.cloneTiles(solvedTiles)
+        broken[1][0].rot = 1
+        val brokenSim = PipeLogic.simulate(3, 1, singleSource, singleSource, broken, true)
+        assertFalse(brokenSim.isWon)
+        assertTrue(PipeLogic.pressureDrainPerSecond(brokenSim) > 0.5f)
+        assertTrue(PipeLogic.pressureSpikeForMove(sealedSim, brokenSim) > 0f)
+        assertTrue(PipeLogic.pressureSpikeForMove(sealedSim, sealedSim) == 0f)
+
+        // Leak-free but unsealed (dead pipe): only a slow idle bleed.
+        val deadPipe = gridWith(
+            3, 2,
+            Triple(0, 0, Tile(PipeKind.STRAIGHT)),
+            Triple(1, 0, Tile(PipeKind.STRAIGHT)),
+            Triple(2, 0, Tile(PipeKind.STRAIGHT)),
+            Triple(1, 1, Tile(PipeKind.STRAIGHT, rot = 1, solvedRot = 1))
+        )
+        val deadSim = PipeLogic.simulate(3, 2, singleSource, singleSource, deadPipe, true)
+        assertFalse(deadSim.isWon)
+        val idleRate = PipeLogic.pressureDrainPerSecond(deadSim)
+        assertTrue(idleRate > 0f && idleRate < 0.5f)
+    }
+
+    @Test
     fun rotatingASolvedTileBreaksTheSeal() {
         val lvl = Levels.getCampaignLevel(1)
         val solved = Levels.buildSolvedTilesFromLevel(lvl)

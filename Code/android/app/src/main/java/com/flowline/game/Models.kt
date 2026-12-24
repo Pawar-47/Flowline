@@ -52,14 +52,16 @@ class LevelBlueprint(
     val isProcedural: Boolean = false,
     val isDaily: Boolean = false,
     val hasAcidHazards: Boolean = false,
-    val hasInverters: Boolean = false
+    val hasInverters: Boolean = false,
+    /** Hard move budget: every rotation/invert costs one move; running out fails the chamber. */
+    val moveLimit: Int = star2Moves + 3
 ) {
     fun cloneLevel(): LevelBlueprint = LevelBlueprint(
         id, code, name, subtitle, difficulty, mechanicTag, rows, cols,
         sources.map { it.copy() },
         drains.map { it.copy() },
         PipeLogic.cloneTiles(tiles),
-        parMoves, star2Moves, isProcedural, isDaily, hasAcidHazards, hasInverters
+        parMoves, star2Moves, isProcedural, isDaily, hasAcidHazards, hasInverters, moveLimit
     )
 }
 
@@ -158,8 +160,12 @@ data class SummaryData(
     val timeSec: Int,
     val scoreEarned: Int,
     val isNewBest: Boolean,
-    val unlockedAwards: List<AchievementDef>
+    val unlockedAwards: List<AchievementDef>,
+    val moveLimit: Int = par,
+    val pressureLeft: Int = 100
 )
+
+enum class FailReason { PRESSURE_LOST, OUT_OF_MOVES }
 
 data class TileAnimState(
     var angle: Float = 0f,

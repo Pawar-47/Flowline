@@ -691,6 +691,33 @@ object PipeLogic {
         )
     }
 
+    /**
+     * System-pressure bleed while the main valve is open (percent per second).
+     * A sealed manifold bleeds nothing; leaks, acid spills, corrosion, fluid
+     * mixing and an unsealed circuit all bleed pressure. Close the valve (HOLD)
+     * to freeze the bleed while planning.
+     */
+    fun pressureDrainPerSecond(sim: SimulationResult): Float {
+        if (sim.isWon) return 0f
+        var rate = 0f
+        rate += sim.leaks.size * 0.55f
+        rate += sim.acidSpills.size * 1.1f
+        rate += sim.corrodedCells.size * 0.25f
+        rate += sim.mixingCells.size * 0.8f
+        if (rate <= 0f) rate = 0.2f
+        return min(rate, 9f)
+    }
+
+    /** Immediate pressure spike for a move that makes the system leak, mix or corrode. */
+    fun pressureSpikeForMove(prev: SimulationResult, next: SimulationResult): Float {
+        var hit = 0f
+        hit += max(0, next.acidSpills.size - prev.acidSpills.size) * 2f
+        hit += max(0, next.corrodedCells.size - prev.corrodedCells.size) * 1f
+        hit += max(0, next.leaks.size - prev.leaks.size) * 0.8f
+        hit += max(0, next.mixingCells.size - prev.mixingCells.size) * 2f
+        return min(hit, 14f)
+    }
+
     fun calculateStars(moves: Int, parMoves: Int, star2Moves: Int): Int {
         if (moves <= parMoves) return 3
         if (moves <= star2Moves) return 2

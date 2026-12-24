@@ -49,6 +49,20 @@ private fun isWideLayout(a: MainActivity): Boolean {
     return cfg.screenWidthDp >= 1024 || (cfg.screenWidthDp >= 640 && cfg.screenHeightDp < 520)
 }
 
+/** Contextual one-line coaching for the opening campaign chambers. */
+private fun coachRes(level: LevelBlueprint): Int? {
+    if (level.isProcedural || level.isDaily) return null
+    return when (level.id) {
+        1 -> R.string.coach_1
+        2 -> R.string.coach_2
+        3 -> R.string.coach_3
+        4 -> R.string.coach_4
+        5 -> R.string.coach_5
+        6 -> R.string.coach_6
+        else -> null
+    }
+}
+
 // ---------------------------------------------------------------------------- chrome
 
 /** Vertical/horizontal scrim behind menu copy. */
@@ -682,17 +696,15 @@ class PlayScreen(val game: MainActivity) : LinearLayout(game) {
     private lateinit var hudMovesBar: BarView
     private lateinit var hudSealsValue: TextView
     private lateinit var hudSealsBar: BarView
-    private lateinit var hudFlowCard: LinearLayout
-    private lateinit var hudFlowValue: TextView
-    private lateinit var hudFlowBar: BarView
+    private lateinit var hudPressureCard: LinearLayout
+    private lateinit var hudPressureBar: BarView
+    private lateinit var hudPressureValue: TextView
+    private lateinit var hudPressureIcon: ImageView
     private lateinit var hudAlert: TextView
-    private lateinit var hudHullCard: LinearLayout
-    private lateinit var hudHullBar: BarView
-    private lateinit var hudHullValue: TextView
-    private lateinit var hudHullIcon: ImageView
 
     private lateinit var toolItem: DockItem
     private lateinit var undoItem: DockItem
+    private lateinit var valveItem: DockItem
 
     init {
         orientation = if (wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
@@ -793,28 +805,19 @@ class PlayScreen(val game: MainActivity) : LinearLayout(game) {
         sealsCard.addView(deckLabel(game.getString(R.string.hud_seals_short)))
         deck.addView(sealsCard, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = d(game, 6f) })
 
-        // conduit coverage (non-acid chambers)
-        hudFlowCard = deckCard(Color.argb(120, 56, 189, 248))
-        hudFlowValue = Ui.text(game, "100%", 16f, Pal.sky200, Fonts.mono(game), bold = true).apply { gravity = Gravity.CENTER }
-        hudFlowCard.addView(hudFlowValue)
-        hudFlowBar = BarView(game)
-        hudFlowCard.addView(hudFlowBar, LinearLayout.LayoutParams(MATCH, d(game, 5f)).apply { topMargin = d(game, 6f) })
-        hudFlowCard.addView(deckLabel(game.getString(R.string.hud_flow_short)))
-        deck.addView(hudFlowCard, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = d(game, 6f) })
-
-        // hull (acid chambers)
-        hudHullCard = deckCard(Color.argb(120, 163, 230, 53))
-        val hullRow = Ui.hRow(game).apply { gravity = Gravity.CENTER }
-        hudHullIcon = Ui.icon(game, R.drawable.ic_shield, 13f, Pal.lime300)
-        hullRow.addView(hudHullIcon)
-        hullRow.addView(Ui.spacer(game, 3, 0))
-        hudHullValue = Ui.text(game, "100%", 15f, Pal.lime300, Fonts.mono(game), bold = true)
-        hullRow.addView(hudHullValue)
-        hudHullCard.addView(hullRow)
-        hudHullBar = BarView(game)
-        hudHullCard.addView(hudHullBar, LinearLayout.LayoutParams(MATCH, d(game, 5f)).apply { topMargin = d(game, 6f) })
-        hudHullCard.addView(deckLabel(game.getString(R.string.hud_hull_short)))
-        deck.addView(hudHullCard, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = d(game, 6f) })
+        // system pressure (always)
+        hudPressureCard = deckCard(Color.argb(120, 163, 230, 53))
+        val pressureRow = Ui.hRow(game).apply { gravity = Gravity.CENTER }
+        hudPressureIcon = Ui.icon(game, R.drawable.ic_shield, 13f, Pal.lime300)
+        pressureRow.addView(hudPressureIcon)
+        pressureRow.addView(Ui.spacer(game, 3, 0))
+        hudPressureValue = Ui.text(game, "100%", 15f, Pal.lime300, Fonts.mono(game), bold = true)
+        pressureRow.addView(hudPressureValue)
+        hudPressureCard.addView(pressureRow)
+        hudPressureBar = BarView(game)
+        hudPressureCard.addView(hudPressureBar, LinearLayout.LayoutParams(MATCH, d(game, 5f)).apply { topMargin = d(game, 6f) })
+        hudPressureCard.addView(deckLabel(game.getString(R.string.hud_pressure_short)))
+        deck.addView(hudPressureCard, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = d(game, 6f) })
 
         refreshers.add {
             Ui.setStars(hudStarsRow, game.projectedStars(), 15f)
@@ -824,19 +827,21 @@ class PlayScreen(val game: MainActivity) : LinearLayout(game) {
 
             val par = game.level.parMoves
             val star2 = game.level.star2Moves
-            hudMovesValue.text = "${game.moves}/$par"
-            val ratio = if (star2 > 0) (game.moves.toFloat() / star2).coerceIn(0f, 1f) else 0f
-            hudMovesBar.progress = ratio * 100f
+            val limit = game.level.moveLimit
+            val movesLeft = game.movesLeft
+            hudMovesValue.text = "${game.moves}/$limit"
+            hudMovesBar.progress = if (limit > 0) (game.moves * 100f / limit).coerceIn(0f, 100f) else 0f
             val overPar = game.moves > par
             val overStar2 = game.moves > star2
+            val lowMoves = movesLeft <= 5
             hudMovesBar.fillColor = when {
-                overStar2 -> Pal.rose500
+                lowMoves || overStar2 -> Pal.rose500
                 overPar -> Pal.amber400
                 else -> Pal.emerald400
             }
             hudMovesValue.setTextColor(
                 when {
-                    overStar2 -> Pal.rose400
+                    lowMoves || overStar2 -> Pal.rose400
                     overPar -> Pal.amber300
                     else -> Pal.slate50
                 }
@@ -850,53 +855,58 @@ class PlayScreen(val game: MainActivity) : LinearLayout(game) {
             hudSealsBar.fillColor = if (allSealed) Pal.emerald400 else Pal.sky400
             hudSealsValue.setTextColor(if (allSealed) Pal.emerald400 else Pal.sky200)
 
-            val acid = game.level.hasAcidHazards
-            hudHullCard.visibility = if (acid) View.VISIBLE else View.GONE
-            hudFlowCard.visibility = if (acid) View.GONE else View.VISIBLE
+            val p = game.pressure
+            hudPressureBar.progress = p
+            val lowP = p < 35f
+            val midP = p < 65f
+            hudPressureBar.fillColor = when {
+                lowP -> Pal.rose500
+                midP -> Pal.amber400
+                game.sim.corrodedCells.isNotEmpty() || game.sim.acidSpills.isNotEmpty() -> Pal.lime400
+                else -> Pal.emerald400
+            }
+            hudPressureValue.text = game.getString(R.string.hull_short_fmt, p.toInt())
+            val pColor = when {
+                lowP -> Pal.rose400
+                midP -> Pal.amber300
+                else -> Pal.lime300
+            }
+            hudPressureValue.setTextColor(pColor)
+            hudPressureIcon.imageTintList = ColorStateList.valueOf(pColor)
 
             val totalPipes = game.sim.totalPipeTiles
             val livePipes = game.sim.pressurizedTileCount
             val flowOn = game.flowEnabled
-            val allLive = !flowOn || totalPipes == 0 || livePipes == totalPipes
-            val flowPct = if (flowOn && totalPipes > 0) livePipes * 100f / totalPipes else 0f
-            hudFlowValue.text = if (flowOn) "${flowPct.toInt()}%" else "—"
-            hudFlowBar.progress = flowPct
-            hudFlowBar.fillColor = if (allLive) Pal.emerald400 else Pal.amber400
-            hudFlowValue.setTextColor(if (allLive) Pal.sky200 else Pal.amber300)
-
+            val allLive = totalPipes == 0 || livePipes == totalPipes
             val corroded = game.sim.corrodedCells.size
+            val leakRate = PipeLogic.pressureDrainPerSecond(game.sim)
+            val coach = coachRes(game.level)?.let { game.getString(it) }
             when {
-                !flowOn -> hudAlert.visibility = View.GONE
-                corroded > 0 -> {
-                    hudAlert.visibility = View.VISIBLE
-                    hudAlert.text = game.getString(R.string.alert_corrosion_fmt, corroded)
-                    hudAlert.setTextColor(Pal.lime300)
-                    hudAlert.background = Ui.roundedBg(
-                        game, Color.argb(70, 132, 204, 22), 14f, Color.argb(125, 163, 230, 53), 1f
-                    )
-                }
-                !allLive -> {
-                    hudAlert.visibility = View.VISIBLE
-                    hudAlert.text = game.getString(R.string.alert_dead_fmt, totalPipes - livePipes)
-                    hudAlert.setTextColor(Pal.amber300)
-                    hudAlert.background = Ui.roundedBg(
-                        game, Color.argb(60, 245, 158, 11), 14f, Color.argb(110, 251, 191, 36), 1f
-                    )
-                }
+                !flowOn && !game.sim.isWon -> setAlert(
+                    game.getString(R.string.alert_valve_held), Pal.sky300,
+                    Color.argb(56, 56, 189, 248), Color.argb(120, 125, 211, 252)
+                )
+                lowMoves && !game.sim.isWon -> setAlert(
+                    game.getString(R.string.alert_moves_left_fmt, movesLeft), Pal.rose400,
+                    Color.argb(56, 244, 63, 94), Color.argb(120, 251, 113, 133)
+                )
+                corroded > 0 -> setAlert(
+                    game.getString(R.string.alert_corrosion_fmt, corroded), Pal.lime300,
+                    Color.argb(70, 132, 204, 22), Color.argb(125, 163, 230, 53)
+                )
+                coach != null -> setAlert(
+                    coach, Pal.slate200,
+                    Color.argb(52, 148, 163, 184), Color.argb(80, 148, 163, 184)
+                )
+                !allLive -> setAlert(
+                    game.getString(R.string.alert_dead_fmt, totalPipes - livePipes), Pal.amber300,
+                    Color.argb(60, 245, 158, 11), Color.argb(110, 251, 191, 36)
+                )
+                leakRate > 0.3f && !game.sim.isWon -> setAlert(
+                    game.getString(R.string.alert_bleeding_fmt), Pal.amber300,
+                    Color.argb(56, 245, 158, 11), Color.argb(100, 251, 191, 36)
+                )
                 else -> hudAlert.visibility = View.GONE
-            }
-
-            if (acid) {
-                hudHullBar.progress = game.hullIntegrity
-                hudHullBar.fillColor = when {
-                    game.hullIntegrity < 35f -> Pal.rose500
-                    game.sim.corrodedCells.isNotEmpty() || game.sim.acidSpills.isNotEmpty() -> Pal.lime400
-                    else -> Pal.emerald400
-                }
-                hudHullValue.text = game.getString(R.string.hull_short_fmt, game.hullIntegrity.toInt())
-                val low = game.hullIntegrity < 40f
-                hudHullValue.setTextColor(if (low) Pal.rose400 else Pal.lime300)
-                hudHullIcon.imageTintList = ColorStateList.valueOf(if (low) Pal.rose400 else Pal.lime300)
             }
         }
 
@@ -992,10 +1002,8 @@ class PlayScreen(val game: MainActivity) : LinearLayout(game) {
         }
         dock.addView(toolItem.view, LinearLayout.LayoutParams(0, WRAP, 1.34f))
 
-        dock.addView(
-            dockItem(R.drawable.ic_droplets, game.getString(R.string.theme_short), false) { game.cycleTheme() }.view,
-            LinearLayout.LayoutParams(0, WRAP, 1f)
-        )
+        valveItem = dockItem(R.drawable.ic_shield, game.getString(R.string.hold_short), false) { game.toggleFlow() }
+        dock.addView(valveItem.view, LinearLayout.LayoutParams(0, WRAP, 1f))
 
         dock.addView(
             dockItem(R.drawable.ic_gauge, game.getString(R.string.panel_short), false) { openHudPanel() }.view,
@@ -1017,8 +1025,26 @@ class PlayScreen(val game: MainActivity) : LinearLayout(game) {
             val canUndo = game.history.isNotEmpty()
             undoItem.view.alpha = if (canUndo) 1f else 0.35f
             undoItem.view.isEnabled = canUndo
+
+            val flowing = game.flowEnabled
+            valveItem.circle.background = if (flowing) {
+                Ui.ovalBg(game, Pal.glass2, Color.argb(96, 148, 163, 184), 1.5f)
+            } else {
+                Ui.gradientBg(game, Ui.CYAN_GRADIENT, 23f, Color.argb(190, 224, 242, 254), 2f)
+            }
+            valveItem.icon.setImageResource(if (flowing) R.drawable.ic_shield else R.drawable.ic_play_filled)
+            valveItem.icon.imageTintList = ColorStateList.valueOf(if (flowing) Pal.slate100 else Pal.slate950)
+            valveItem.label.text = game.getString(if (flowing) R.string.hold_short else R.string.flow_short)
+            valveItem.label.setTextColor(if (flowing) Pal.slate400 else Pal.sky300)
         }
         return dock
+    }
+
+    private fun setAlert(text: String, textColor: Int, fill: Int, stroke: Int) {
+        hudAlert.visibility = View.VISIBLE
+        hudAlert.text = text
+        hudAlert.setTextColor(textColor)
+        hudAlert.background = Ui.roundedBg(game, fill, 14f, stroke, 1f)
     }
 
     // ------------------------------------------------------------------ rail / hardware panel
@@ -1071,7 +1097,7 @@ class PlayScreen(val game: MainActivity) : LinearLayout(game) {
         val hullCard = card(a)
         val hullTop = Ui.hRow(a)
         val hullIcon = Ui.icon(a, R.drawable.ic_shield, 13f, Pal.slate300)
-        val hullLabel = Ui.text(a, a.getString(R.string.hull_integrity), 11f, Pal.slate300, Fonts.sans(a), bold = true)
+        val hullLabel = Ui.text(a, a.getString(R.string.pressure_system), 11f, Pal.slate300, Fonts.sans(a), bold = true)
         val hullPct = Ui.text(a, "", 12f, Pal.lime300, Fonts.mono(a), bold = true)
         val hullLeft = Ui.hRow(a)
         hullLeft.addView(hullIcon)
@@ -1209,27 +1235,29 @@ class PlayScreen(val game: MainActivity) : LinearLayout(game) {
                 a.sim.isWon
             )
             Ui.setStars(starsRow, a.projectedStars(), 15f)
-            movesText.text = a.moves.toString()
-            parText.text = a.getString(R.string.par_fmt, lvl.parMoves)
+            movesText.text = "${a.moves}/${lvl.moveLimit}"
+            parText.text = a.getString(R.string.stars_par_fmt, lvl.parMoves)
             timeText.text = Ui.fmtTime(a.elapsedSec)
             scoreText.text = a.getString(R.string.score_fmt, Ui.fmtXp(a.runScore))
             chainText.text = if (a.combo >= 2) a.getString(R.string.chain_fmt, a.combo) else a.getString(R.string.chain_ready)
             chainText.setTextColor(if (a.combo >= 2) Pal.emerald400 else Pal.slate500)
 
-            hullCard.visibility = if (lvl.hasAcidHazards) View.VISIBLE else View.GONE
-            if (lvl.hasAcidHazards) {
-                hullPct.text = a.getString(R.string.hull_short_fmt, a.hullIntegrity.toInt())
-                hullPct.setTextColor(if (a.hullIntegrity < 40f) Pal.rose400 else Pal.lime300)
-                hullLabel.setTextColor(if (a.sim.acidSpills.isNotEmpty()) Pal.lime300 else Pal.slate300)
-                hullIcon.imageTintList = ColorStateList.valueOf(
-                    if (a.sim.acidSpills.isNotEmpty()) Pal.lime300 else Pal.slate300
-                )
-                hullBar.progress = a.hullIntegrity
-                hullBar.fillColor = when {
-                    a.hullIntegrity < 35f -> Pal.rose500
-                    a.sim.acidSpills.isNotEmpty() -> Pal.lime400
-                    else -> Pal.emerald400
-                }
+            val p = a.pressure
+            hullPct.text = a.getString(R.string.hull_short_fmt, p.toInt())
+            val lowP = p < 35f
+            hullPct.setTextColor(if (lowP) Pal.rose400 else if (p < 65f) Pal.amber300 else Pal.lime300)
+            hullLabel.setTextColor(
+                if (a.sim.corrodedCells.isNotEmpty() || a.sim.acidSpills.isNotEmpty()) Pal.lime300 else Pal.slate300
+            )
+            hullIcon.imageTintList = ColorStateList.valueOf(
+                if (lowP) Pal.rose400 else if (p < 65f) Pal.amber300 else Pal.slate300
+            )
+            hullBar.progress = p
+            hullBar.fillColor = when {
+                lowP -> Pal.rose500
+                p < 65f -> Pal.amber400
+                a.sim.acidSpills.isNotEmpty() || a.sim.corrodedCells.isNotEmpty() -> Pal.lime400
+                else -> Pal.emerald400
             }
 
             fillObjectives(a, objectives)
@@ -1535,9 +1563,12 @@ fun buildSummaryOverlay(a: MainActivity): View {
 
     val stats = Ui.hRow(a)
     stats.setPadding(0, d(a, 16f), 0, 0)
-    stats.addView(statTile(a, summary.moves.toString(), a.getString(R.string.label_moves)), LinearLayout.LayoutParams(0, WRAP, 1f))
+    stats.addView(statTile(a, "${summary.moves}/${summary.moveLimit}", a.getString(R.string.label_moves)), LinearLayout.LayoutParams(0, WRAP, 1f))
     stats.addView(Ui.spacer(a, 8, 0))
-    stats.addView(statTile(a, summary.par.toString(), a.getString(R.string.label_par), Pal.amber300), LinearLayout.LayoutParams(0, WRAP, 1f))
+    stats.addView(
+        statTile(a, a.getString(R.string.hull_short_fmt, summary.pressureLeft), a.getString(R.string.label_pressure), Pal.lime300),
+        LinearLayout.LayoutParams(0, WRAP, 1f)
+    )
     stats.addView(Ui.spacer(a, 8, 0))
     stats.addView(statTile(a, Ui.fmtTime(summary.timeSec), a.getString(R.string.label_time)), LinearLayout.LayoutParams(0, WRAP, 1f))
     cardView.addView(stats)
@@ -1582,27 +1613,47 @@ fun buildSummaryOverlay(a: MainActivity): View {
 }
 
 fun buildBreachOverlay(a: MainActivity): View {
+    val outOfMoves = a.gameOverReason == FailReason.OUT_OF_MOVES
     val overlay = overlayScrim(a, 224)
-    val cardView = overlayCard(a, Pal.dialogBreach, Color.argb(130, 163, 230, 53))
-    cardView.addView(
-        Ui.text(a, a.getString(R.string.breach_tag), 10f, Pal.lime400, Fonts.mono(a), bold = true).apply {
-            letterSpacing = 0.2f
-        }
+    val cardView = overlayCard(
+        a,
+        if (outOfMoves) Pal.dialog else Pal.dialogBreach,
+        if (outOfMoves) Color.argb(130, 251, 191, 36) else Color.argb(130, 163, 230, 53)
     )
     cardView.addView(
-        Ui.text(a, a.getString(R.string.breach_title), 26f, Pal.slate50, Fonts.display(a), bold = true).apply {
+        Ui.text(
+            a,
+            a.getString(if (outOfMoves) R.string.breach_tag_moves else R.string.breach_tag),
+            10f,
+            if (outOfMoves) Pal.amber300 else Pal.lime400,
+            Fonts.mono(a), bold = true
+        ).apply { letterSpacing = 0.2f }
+    )
+    cardView.addView(
+        Ui.text(
+            a,
+            a.getString(if (outOfMoves) R.string.breach_title_moves else R.string.breach_title),
+            26f, Pal.slate50, Fonts.display(a), bold = true
+        ).apply {
             setPadding(0, d(a, 8f), 0, 0)
             gravity = Gravity.CENTER
         }
     )
     cardView.addView(
-        Ui.text(a, a.getString(R.string.breach_body), 12f, Pal.slate300, Fonts.sans(a)).apply {
+        Ui.text(
+            a,
+            a.getString(if (outOfMoves) R.string.breach_body_moves else R.string.breach_body),
+            12f, Pal.slate300, Fonts.sans(a)
+        ).apply {
             setLineSpacing(d(a, 3f).toFloat(), 1.1f)
             setPadding(0, d(a, 10f), 0, 0)
         }
     )
     cardView.addView(
-        Ui.primaryButton(a, a.getString(R.string.btn_retry_caps), R.drawable.ic_refresh_cw, Ui.LIME_GRADIENT) {
+        Ui.primaryButton(
+            a, a.getString(R.string.btn_retry_caps), R.drawable.ic_refresh_cw,
+            if (outOfMoves) Ui.AMBER_GRADIENT else Ui.LIME_GRADIENT
+        ) {
             a.resetLevel()
         },
         LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = d(a, 18f) }
